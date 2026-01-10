@@ -151,6 +151,14 @@ This project is ready for deployment on **Neon (DB)**, **Render (API)**, and **V
     - `NEXT_PUBLIC_API_BASE_URL`: `https://<your-render-app>.onrender.com`
 3. Deploy!
 
+### Local Development Configuration
+1. Copy `.env.example` to `.env.local` in `web/um-delivery-web/`:
+   ```bash
+   cp web/um-delivery-web/.env.example web/um-delivery-web/.env.local
+   ```
+2. Restart the dev server (`npm run dev`).
+
+
 ### 4. Lecturer Demo Script
 1. Open the Vercel URL.
 2. **Dashboard**: Show real-time stats (fetched from Render → Neon).

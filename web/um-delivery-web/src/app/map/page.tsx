@@ -5,15 +5,33 @@ import { api } from '@/lib/api';
 import { Location } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
+import { ConnectionError } from '@/components/ConnectionError';
+
 export default function MapPage() {
     const [locations, setLocations] = useState<Location[]>([]);
     const [graph, setGraph] = useState<any>(null);
+    const [error, setError] = useState('');
 
     useEffect(() => {
-        api.getLocations().then(setLocations);
-        api.getGraph().then(setGraph);
+        loadData();
     }, []);
 
+    const loadData = async () => {
+        setError('');
+        const [locs, grph] = await Promise.all([
+            api.getLocations(),
+            api.getGraph()
+        ]);
+
+        if (locs && grph) {
+            setLocations(locs);
+            setGraph(grph);
+        } else {
+            setError('API unreachable');
+        }
+    };
+
+    if (error) return <ConnectionError message={error} onRetry={loadData} />;
     if (!graph) return <div className="p-8">Loading graph...</div>;
 
     return (

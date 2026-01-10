@@ -5,26 +5,28 @@ import { api } from '@/lib/api';
 import { Stats } from '@/lib/types';
 import { StatCard } from '@/components/cards/StatCard';
 import { ShoppingCart, Truck, MapPin, AlertCircle, CheckCircle } from 'lucide-react';
+import { ConnectionError } from '@/components/ConnectionError';
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.getStats()
-      .then(setStats)
-      .catch(e => setError('Failed to load stats. Make sure API is running.'));
+    loadStats();
   }, []);
 
+  const loadStats = async () => {
+    setError('');
+    const data = await api.getStats();
+    if (data) {
+      setStats(data);
+    } else {
+      setError('API unreachable');
+    }
+  };
+
   if (error) {
-    return (
-      <div className="p-8 text-center text-red-500">
-        <AlertCircle className="mx-auto mb-2 h-12 w-12" />
-        <h2 className="text-xl font-bold">Connection Error</h2>
-        <p>{error}</p>
-        <p className="text-sm text-gray-500 mt-2">Is the Spring Boot API running on port 8080?</p>
-      </div>
-    );
+    return <ConnectionError message={error} onRetry={loadStats} />;
   }
 
   if (!stats) return <div className="p-8 text-center">Loading dashboard...</div>;

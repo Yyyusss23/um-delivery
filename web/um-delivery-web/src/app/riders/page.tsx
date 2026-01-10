@@ -7,12 +7,29 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Truck } from 'lucide-react';
 
+import { ConnectionError } from '@/components/ConnectionError';
+
 export default function RidersPage() {
     const [riders, setRiders] = useState<Rider[]>([]);
+    const [error, setError] = useState('');
 
     useEffect(() => {
-        api.getRiders().then(setRiders);
+        loadRiders();
     }, []);
+
+    const loadRiders = async () => {
+        setError('');
+        const data = await api.getRiders();
+        if (data) {
+            setRiders(data);
+        } else {
+            setError('API unreachable');
+        }
+    }
+
+    if (error) {
+        return <ConnectionError message={error} onRetry={loadRiders} />;
+    }
 
     return (
         <div className="space-y-6">

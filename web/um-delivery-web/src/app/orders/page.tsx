@@ -8,22 +8,35 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Search } from 'lucide-react';
 
+import { ConnectionError } from '@/components/ConnectionError';
+
 export default function OrdersPage() {
     const [orders, setOrders] = useState<Order[]>([]);
     const [search, setSearch] = useState('');
+    const [error, setError] = useState('');
 
     useEffect(() => {
         fetchOrders();
     }, [search]);
 
-    const fetchOrders = () => {
-        api.getOrders(search).then(setOrders);
+    const fetchOrders = async () => {
+        setError('');
+        const data = await api.getOrders(search);
+        if (data) {
+            setOrders(data);
+        } else {
+            setError('API unreachable');
+        }
     };
 
     const handleCancel = async (id: string) => {
         if (confirm('Are you sure you want to cancel this order?')) {
-            await api.cancelOrder(id);
-            fetchOrders();
+            const res = await api.cancelOrder(id);
+            if (res) {
+                fetchOrders();
+            } else {
+                alert('Failed to cancel order: API unreachable');
+            }
         }
     };
 
@@ -37,6 +50,10 @@ export default function OrdersPage() {
             default: return 'outline';
         }
     };
+
+    if (error) {
+        return <ConnectionError message={error} onRetry={fetchOrders} />;
+    }
 
     return (
         <div className="space-y-6">

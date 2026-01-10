@@ -8,34 +8,52 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowRight, MapPin } from 'lucide-react';
 
+import { ConnectionError } from '@/components/ConnectionError';
+
 export default function DispatchPage() {
     const [pendingOrders, setPendingOrders] = useState<Order[]>([]);
     const [riders, setRiders] = useState<Rider[]>([]);
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
     const [dispatchResult, setDispatchResult] = useState<PathResult | null>(null);
+    const [error, setError] = useState('');
 
     useEffect(() => {
         refreshData();
     }, []);
 
-    const refreshData = () => {
-        api.getOrders(undefined, 'pending').then(setPendingOrders);
-        api.getRiders('available').then(setRiders);
+    const refreshData = async () => {
+        setError('');
+        const [orders, availRiders] = await Promise.all([
+            api.getOrders(undefined, 'pending'),
+            api.getRiders('available')
+        ]);
+
+        if (orders && availRiders) {
+            setPendingOrders(orders);
+            setRiders(availRiders);
+        } else {
+            setError('API unreachable');
+        }
         setDispatchResult(null);
         setSelectedOrder(null);
     };
 
     const handleAssign = async (riderId: string) => {
         if (!selectedOrder) return;
-        try {
-            const res = await api.assignOrder(selectedOrder.id, riderId);
+
+        const res = await api.assignOrder(selectedOrder.id, riderId);
+        if (res) {
             setDispatchResult(res.route);
             // Wait a bit to show success before refreshing
             setTimeout(refreshData, 2000);
-        } catch (e: any) {
-            alert('Dispatch failed: ' + e.message);
+        } else {
+            alert('Dispatch failed: API unreachable');
         }
     };
+
+    if (error) {
+        return <ConnectionError message={error} onRetry={refreshData} />;
+    }
 
     return (
         <div className="grid gap-6 lg:grid-cols-2">
