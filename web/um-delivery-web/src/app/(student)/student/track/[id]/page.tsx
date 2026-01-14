@@ -1,0 +1,321 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useParams } from 'next/navigation';
+import { OrderTrack, OrderStatus } from '@/lib/types';
+import { apiClient } from '@/lib/api';
+import { StatusBadge } from '@/components/ui/Badges';
+import { Button } from '@/components/ui/button';
+import { LoadingState, ErrorState, ConfirmDialog } from '@/components/states/UIStates';
+import { showToast } from '@/lib/hooks';
+import { cn, formatTime, formatRelativeTime } from '@/lib/utils';
+import { MapPin, Clock, User, Phone, MessageSquare, RefreshCw, ArrowLeft, Check } from 'lucide-react';
+import Link from 'next/link';
+
+// ==========================================
+// Progress Stepper Component
+// ==========================================
+
+const TRACKING_STEPS = [
+    { status: OrderStatus.PENDING, label: 'Order Placed' },
+    { status: OrderStatus.ASSIGNED, label: 'Rider Assigned' },
+    { status: OrderStatus.PICKED_UP, label: 'Picked Up' },
+    { status: OrderStatus.DELIVERING, label: 'On the Way' },
+    { status: OrderStatus.DELIVERED, label: 'Delivered' },
+];
+
+interface ProgressStepperProps {
+    currentStatus: OrderStatus;
+    className?: string;
+}
+
+function ProgressStepper({ currentStatus, className }: ProgressStepperProps) {
+    const currentIndex = TRACKING_STEPS.findIndex(s => s.status === currentStatus);
+    const isCancelled = currentStatus === OrderStatus.CANCELLED;
+    const isFailed = currentStatus === OrderStatus.FAILED;
+
+    if (isCancelled || isFailed) {
+        return (
+            <div className={cn('text-center p-6', className)}>
+                <div className={cn(
+                    'w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4',
+                    isCancelled ? 'bg-slate-100' : 'bg-red-100'
+                )}>
+                    <span className="text-2xl">{isCancelled ? '✕' : '!'}</span>
+                </div>
+                <h3 className={cn(
+                    'text-lg font-semibold',
+                    isCancelled ? 'text-slate-600' : 'text-red-600'
+                )}>
+                    {isCancelled ? 'Order Cancelled' : 'Delivery Failed'}
+                </h3>
+            </div>
+        );
+    }
+
+    return (
+        <div className={cn('flex items-center justify-between', className)}>
+            {TRACKING_STEPS.map((step, index) => {
+                const isComplete = index < currentIndex;
+                const isCurrent = index === currentIndex;
+                const isFuture = index > currentIndex;
+
+                return (
+                    <div key={step.status} className="flex-1 flex flex-col items-center relative">
+                        {/* Connecting line */}
+                        {index > 0 && (
+                            <div className={cn(
+                                'absolute top-4 right-1/2 w-full h-0.5 -z-10',
+                                isComplete || isCurrent ? 'bg-emerald-500' : 'bg-slate-200'
+                            )} />
+                        )}
+
+                        {/* Step circle */}
+                        <div className={cn(
+                            'w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold z-10',
+                            isComplete && 'bg-emerald-500 text-white',
+                            isCurrent && 'bg-emerald-500 text-white ring-4 ring-emerald-100',
+                            isFuture && 'bg-slate-200 text-slate-400'
+                        )}>
+                            {isComplete ? (
+                                <Check className="h-4 w-4" />
+                            ) : (
+                                index + 1
+                            )}
+                        </div>
+
+                        {/* Label */}
+                        <span className={cn(
+                            'text-xs mt-2 text-center',
+                            isCurrent ? 'text-emerald-700 font-medium' : 'text-slate-500'
+                        )}>
+                            {step.label}
+                        </span>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+// ==========================================
+// Student Tracking Page
+// ==========================================
+
+export default function StudentTrackingPage() {
+    const params = useParams();
+    const orderId = params.id as string;
+
+    const [track, setTrack] = useState<OrderTrack | null>(null);
+    const [orderDetails, setOrderDetails] = useState<{
+        orderCode: string;
+        pickupLocation: string;
+        deliveryLocation: string;
+        riderName?: string;
+        riderPhone?: string;
+    } | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+    const [showCancelDialog, setShowCancelDialog] = useState(false);
+    const [isCancelling, setIsCancelling] = useState(false);
+
+    const fetchTracking = useCallback(async () => {
+        try {
+            setError(null);
+            const [trackRes, orderRes] = await Promise.all([
+                apiClient.trackOrder(orderId),
+                apiClient.getOrder(orderId),
+            ]);
+            setTrack(trackRes);
+            setOrderDetails({
+                orderCode: orderRes.orderCode,
+                pickupLocation: orderRes.pickupLocation,
+                deliveryLocation: orderRes.deliveryLocation,
+                riderName: orderRes.assignedRider,
+            });
+            setLastUpdate(new Date());
+        } catch (err) {
+            setError('Failed to load tracking');
+            console.error(err);
+        } finally {
+            setIsLoading(false);
+        }
+    }, [orderId]);
+
+    useEffect(() => {
+        fetchTracking();
+        // Poll every 3 seconds per spec
+        const interval = setInterval(fetchTracking, 3000);
+        return () => clearInterval(interval);
+    }, [fetchTracking]);
+
+    // Handle cancel
+    const handleCancel = async () => {
+        setIsCancelling(true);
+        try {
+            await apiClient.cancelOrder(orderId);
+            showToast('success', 'Order cancelled');
+            setShowCancelDialog(false);
+            fetchTracking();
+        } catch (err) {
+            showToast('error', 'Failed to cancel order');
+            console.error(err);
+        } finally {
+            setIsCancelling(false);
+        }
+    };
+
+    // Calculate ETA display
+    const getETADisplay = () => {
+        if (!track?.estimatedArrival) return null;
+        const eta = new Date(track.estimatedArrival);
+        const now = new Date();
+        const diffMins = Math.ceil((eta.getTime() - now.getTime()) / 60000);
+
+        if (diffMins <= 0) return { time: 'Arriving now', mins: 0 };
+        return {
+            time: formatTime(track.estimatedArrival),
+            mins: diffMins
+        };
+    };
+
+    if (isLoading) {
+        return <LoadingState />;
+    }
+
+    if (error || !track) {
+        return <ErrorState message={error || 'Order not found'} onRetry={fetchTracking} />;
+    }
+
+    const eta = getETADisplay();
+    const canCancel = track.status === OrderStatus.PENDING || track.status === OrderStatus.ASSIGNED;
+    const isDelivered = track.status === OrderStatus.DELIVERED;
+
+    return (
+        <div className="min-h-screen bg-slate-50 pb-20">
+            {/* Header */}
+            <div className="bg-white px-4 py-4 border-b border-slate-200 flex items-center gap-3">
+                <Link href="/student/orders" className="p-2 hover:bg-slate-100 rounded-button">
+                    <ArrowLeft className="h-5 w-5 text-slate-600" />
+                </Link>
+                <div className="flex-1">
+                    <h1 className="text-lg font-bold text-slate-900">Track Order</h1>
+                    <p className="text-sm text-slate-500">{orderDetails?.orderCode}</p>
+                </div>
+            </div>
+
+            {/* ETA Banner */}
+            {eta && track.status === OrderStatus.DELIVERING && (
+                <div className="bg-emerald-500 text-white px-4 py-6 text-center">
+                    <div className="text-3xl font-bold mb-1">
+                        Arriving at {eta.time}
+                    </div>
+                    <div className="text-emerald-100">
+                        {eta.mins > 0 ? `in ${eta.mins} minute${eta.mins > 1 ? 's' : ''}` : 'arriving now'}
+                    </div>
+                </div>
+            )}
+
+            {/* Delivered Banner */}
+            {isDelivered && (
+                <div className="bg-emerald-50 border-b border-emerald-100 px-4 py-6 text-center">
+                    <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <Check className="h-8 w-8 text-emerald-600" />
+                    </div>
+                    <h2 className="text-xl font-bold text-emerald-800">Delivered!</h2>
+                    <p className="text-emerald-600 text-sm mt-1">Your order has been delivered</p>
+                </div>
+            )}
+
+            <div className="p-4 space-y-4">
+                {/* Progress Stepper */}
+                <div className="bg-white rounded-card border border-slate-200 p-4">
+                    <ProgressStepper currentStatus={track.status} />
+                </div>
+
+                {/* Route */}
+                <div className="bg-white rounded-card border border-slate-200 p-4">
+                    <div className="space-y-3">
+                        <div className="flex items-start gap-3">
+                            <div className="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                <MapPin className="h-4 w-4 text-emerald-600" />
+                            </div>
+                            <div>
+                                <div className="text-xs text-slate-500 uppercase">From</div>
+                                <div className="font-medium text-slate-900">{orderDetails?.pickupLocation}</div>
+                            </div>
+                        </div>
+
+                        <div className="ml-4 h-4 border-l-2 border-dashed border-slate-200" />
+
+                        <div className="flex items-start gap-3">
+                            <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                <MapPin className="h-4 w-4 text-red-600" />
+                            </div>
+                            <div>
+                                <div className="text-xs text-slate-500 uppercase">To</div>
+                                <div className="font-medium text-slate-900">{orderDetails?.deliveryLocation}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Rider Info */}
+                {orderDetails?.riderName && (
+                    <div className="bg-white rounded-card border border-slate-200 p-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                                    <span className="text-lg font-semibold text-blue-600">
+                                        {orderDetails.riderName.charAt(0)}
+                                    </span>
+                                </div>
+                                <div>
+                                    <div className="font-medium text-slate-900">{orderDetails.riderName}</div>
+                                    <div className="text-sm text-slate-500">Your rider</div>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button className="p-3 bg-slate-100 rounded-full hover:bg-slate-200 transition">
+                                    <Phone className="h-5 w-5 text-slate-600" />
+                                </button>
+                                <button className="p-3 bg-slate-100 rounded-full hover:bg-slate-200 transition">
+                                    <MessageSquare className="h-5 w-5 text-slate-600" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Last Update */}
+                <div className="flex items-center justify-center gap-2 text-sm text-slate-500">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>Updated {formatRelativeTime(lastUpdate.toISOString())}</span>
+                </div>
+
+                {/* Cancel Button */}
+                {canCancel && (
+                    <Button
+                        variant="outline"
+                        onClick={() => setShowCancelDialog(true)}
+                        className="w-full text-red-600 border-red-200 hover:bg-red-50"
+                    >
+                        Cancel Order
+                    </Button>
+                )}
+            </div>
+
+            {/* Cancel Dialog */}
+            <ConfirmDialog
+                isOpen={showCancelDialog}
+                title="Cancel Order"
+                message="Are you sure you want to cancel this order? This action cannot be undone."
+                confirmText={isCancelling ? 'Cancelling...' : 'Cancel Order'}
+                variant="danger"
+                onConfirm={handleCancel}
+                onCancel={() => setShowCancelDialog(false)}
+            />
+        </div>
+    );
+}

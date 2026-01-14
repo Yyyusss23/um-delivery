@@ -28,6 +28,9 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
     @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedRider WHERE LOWER(o.studentName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(o.orderCode) LIKE LOWER(CONCAT('%', :query, '%'))")
     List<OrderEntity> searchByQuery(@Param("query") String query);
 
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedRider r WHERE r.riderCode = :riderCode")
+    List<OrderEntity> findByRiderCodeWithRelations(@Param("riderCode") String riderCode);
+
     long countByStatus(String status);
 
     long countByPriorityAndStatus(Integer priority, String status);

@@ -29,7 +29,7 @@ public class RiderController {
      */
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllRiders(
-            @RequestParam(required = false) String status) {
+            @RequestParam(value = "status", required = false) String status) {
 
         List<RiderEntity> riders;
         if (status != null && !status.isEmpty()) {
@@ -38,9 +38,10 @@ public class RiderController {
             riders = riderRepository.findAllWithLocation();
         }
 
-        List<Map<String, Object>> riderList = riders.stream()
-                .map(this::riderToMap)
-                .toList();
+        List<Map<String, Object>> riderList = new ArrayList<>();
+        for (RiderEntity rider : riders) {
+            riderList.add(riderToMap(rider));
+        }
 
         return ResponseEntity.ok(Map.of(
                 "riders", riderList,
@@ -51,7 +52,7 @@ public class RiderController {
      * GET /riders/{id} - Get rider by ID
      */
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getRiderById(@PathVariable UUID id) {
+    public ResponseEntity<Map<String, Object>> getRiderById(@PathVariable("id") UUID id) {
         RiderEntity rider = riderRepository.findById(id).orElse(null);
         if (rider == null) {
             return ResponseEntity.notFound().build();
@@ -98,7 +99,7 @@ public class RiderController {
      */
     @PatchMapping("/{id}")
     public ResponseEntity<Map<String, Object>> updateRider(
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @RequestBody Map<String, String> request) {
 
         RiderEntity rider = riderRepository.findById(id).orElse(null);
@@ -110,10 +111,12 @@ public class RiderController {
         String locationCode = request.get("currentLocation");
 
         if (status != null) {
-            if (!List.of("available", "delivering", "offline").contains(status.toLowerCase())) {
+            String s = status.toLowerCase();
+            boolean isValid = s.equals("available") || s.equals("delivering") || s.equals("offline");
+            if (!isValid) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
             }
-            rider.setStatus(status.toLowerCase());
+            rider.setStatus(s);
         }
 
         if (locationCode != null) {

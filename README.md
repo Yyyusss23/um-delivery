@@ -85,6 +85,18 @@ mvn -pl api spring-boot:run
 
 The API runs on http://localhost:8080
 
+**Without Docker (H2 In-Memory Database):**
+```bash
+mvn -pl api spring-boot:run -Dspring-boot.run.profiles=h2
+```
+This uses an in-memory H2 database - no Docker required. Data is not persisted between restarts.
+
+**Health Check:**
+```bash
+curl http://localhost:8080/health
+# {"status":"UP","service":"um-delivery-api","timestamp":"...","uptime":"123s"}
+```
+
 ## REST API Endpoints
 
 ### Locations
@@ -97,19 +109,29 @@ The API runs on http://localhost:8080
 ### Orders
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/orders` | Get all orders (optional `?status=PENDING`) |
+| GET | `/orders` | Get all orders (optional `?status=pending`) |
 | GET | `/orders/{id}` | Get order by ID |
 | POST | `/orders` | Create order |
-| POST | `/orders/{id}/assign?riderId=...` | Assign to rider |
-| POST | `/orders/{id}/complete` | Mark as delivered |
+| POST | `/orders/{id}/assign` | Assign to rider (body: `{"riderId": "uuid"}`) |
+| POST | `/orders/{id}/picked-up` | Mark as picked up (Rider) |
+| POST | `/orders/{id}/delivering` | Mark as delivering (Rider) |
+| POST | `/orders/{id}/delivered` | Mark as delivered (Rider) |
+| POST | `/orders/{id}/failed` | Mark as failed (body: `{"reason": "..."}`) |
 | POST | `/orders/{id}/cancel` | Cancel order |
+| POST | `/orders/{id}/unassign` | Undo assignment |
 
 ### Riders
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/riders` | Get all riders (optional `?status=AVAILABLE`) |
+| GET | `/riders` | Get all riders (optional `?status=available`) |
 | GET | `/riders/{id}` | Get rider by ID |
-| POST | `/riders` | Add rider `{"riderId": "R004", "name": "John", "currentLocation": "Main Gate"}` |
+| POST | `/riders` | Add rider `{"riderCode": "R004", "name": "John", "currentLocation": "Main Gate"}` |
+| PATCH | `/riders/{id}` | Update rider status/location |
+
+### Stats
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/stats` | Get dashboard statistics |
 
 ## Example API Usage
 
@@ -117,13 +139,21 @@ The API runs on http://localhost:8080
 # Create an order
 curl -X POST http://localhost:8080/orders \
   -H "Content-Type: application/json" \
-  -d '{"orderId":"ORD100","studentName":"Alice","pickupLocation":"Cafeteria","deliveryLocation":"Hostel A","priority":1}'
+  -d '{"orderCode":"ORD-001","studentName":"Alice","pickupLocation":"CAF-A","deliveryLocation":"KK5","priority":1}'
 
-# Assign order to rider
-curl -X POST "http://localhost:8080/orders/ORD100/assign?riderId=R001"
+# Assign order to rider (use UUID from database)
+curl -X POST http://localhost:8080/orders/<order-uuid>/assign \
+  -H "Content-Type: application/json" \
+  -d '{"riderId":"<rider-uuid>"}'
+
+# Mark as picked up
+curl -X POST http://localhost:8080/orders/<order-uuid>/picked-up
+
+# Mark as delivering
+curl -X POST http://localhost:8080/orders/<order-uuid>/delivering
 
 # Complete the order
-curl -X POST http://localhost:8080/orders/ORD100/complete
+curl -X POST http://localhost:8080/orders/<order-uuid>/delivered
 ```
 
 ## Online Deployment (Live Demo)

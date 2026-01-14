@@ -1,12 +1,15 @@
 package com.umdelivery.core.graph;
 
+import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyLinkedList;
 import com.umdelivery.core.model.Edge;
-import java.util.*;
+
+import java.util.StringJoiner;
 
 /**
  * Campus graph representation using adjacency list.
  * 
- * Data Structure: HashMap<String, List<Edge>>
+ * Data Structure: MyHashMap<String, MyLinkedList<Edge>>
  * - Key: Location name (vertex)
  * - Value: List of edges from this location
  * 
@@ -18,10 +21,10 @@ import java.util.*;
  */
 public class CampusGraph {
     // Adjacency list: each location maps to a list of outgoing edges
-    private final HashMap<String, List<Edge>> adjacencyList;
+    private final MyHashMap<String, MyLinkedList<Edge>> adjacencyList;
 
     public CampusGraph() {
-        this.adjacencyList = new HashMap<>();
+        this.adjacencyList = new MyHashMap<>();
     }
 
     /**
@@ -30,7 +33,7 @@ public class CampusGraph {
      */
     public void addLocation(String name) {
         if (!adjacencyList.containsKey(name)) {
-            adjacencyList.put(name, new ArrayList<>());
+            adjacencyList.put(name, new MyLinkedList<>());
         }
     }
 
@@ -49,16 +52,17 @@ public class CampusGraph {
         addLocation(to);
 
         // Add edge in both directions (undirected graph)
-        adjacencyList.get(from).add(new Edge(to, distance));
-        adjacencyList.get(to).add(new Edge(from, distance));
+        adjacencyList.get(from).addLast(new Edge(to, distance));
+        adjacencyList.get(to).addLast(new Edge(from, distance));
     }
 
     /**
      * Get all neighbors (adjacent locations) of a given location.
      * Time: O(1) average
      */
-    public List<Edge> getNeighbors(String location) {
-        return adjacencyList.getOrDefault(location, Collections.emptyList());
+    public MyLinkedList<Edge> getNeighbors(String location) {
+        MyLinkedList<Edge> neighbors = adjacencyList.get(location);
+        return neighbors != null ? neighbors : new MyLinkedList<>();
     }
 
     /**
@@ -71,9 +75,9 @@ public class CampusGraph {
 
     /**
      * Get all locations in the graph.
-     * Time: O(1)
+     * Time: O(n) - traversing buckets
      */
-    public Set<String> getAllLocations() {
+    public MyLinkedList<String> getAllLocations() {
         return adjacencyList.keySet();
     }
 
@@ -94,12 +98,13 @@ public class CampusGraph {
             return;
         }
 
-        for (Map.Entry<String, List<Edge>> entry : adjacencyList.entrySet()) {
+        // Iterate through custom hash map entries
+        for (MyHashMap.Entry<String, MyLinkedList<Edge>> entry : adjacencyList.entrySet()) {
             String location = entry.getKey();
-            List<Edge> edges = entry.getValue();
+            MyLinkedList<Edge> edges = entry.getValue();
 
             System.out.print(location + " -> ");
-            if (edges.isEmpty()) {
+            if (edges == null || edges.isEmpty()) {
                 System.out.println("(no routes)");
             } else {
                 StringJoiner joiner = new StringJoiner(", ");

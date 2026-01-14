@@ -3,7 +3,7 @@ package com.umdelivery.core.service;
 import com.umdelivery.core.graph.*;
 import com.umdelivery.core.model.*;
 import com.umdelivery.core.store.*;
-import java.util.*;
+import com.umdelivery.core.ds.MyLinkedList;
 
 /**
  * Service for dispatching orders to riders.
@@ -24,11 +24,6 @@ public class DispatchService {
 
     /**
      * Assign an order to a rider.
-     * Computes the shortest path: rider.currentLocation -> pickup -> delivery
-     * 
-     * @param orderId Order to assign
-     * @param riderId Rider to assign to
-     * @return PathResult for the complete journey, or null if assignment fails
      */
     public PathResult assignOrder(String orderId, String riderId) {
         // Validate order
@@ -54,10 +49,11 @@ public class DispatchService {
         }
 
         // Compute shortest path: rider location -> pickup -> delivery
-        List<String> waypoints = Arrays.asList(
-                rider.getCurrentLocation(),
-                order.getPickupLocation(),
-                order.getDeliveryLocation());
+        MyLinkedList<String> waypoints = new MyLinkedList<>();
+        waypoints.addLast(rider.getCurrentLocation());
+        waypoints.addLast(order.getPickupLocation());
+        waypoints.addLast(order.getDeliveryLocation());
+
         PathResult pathResult = dijkstra.findPathThroughWaypoints(graph, waypoints);
 
         if (!pathResult.isReachable()) {
@@ -81,8 +77,6 @@ public class DispatchService {
 
     /**
      * Complete an order delivery.
-     * Updates order status to DELIVERED and rider to AVAILABLE.
-     * Updates rider's current location to the delivery location.
      */
     public boolean completeOrder(String orderId) {
         DeliveryOrder order = orderStore.getOrderById(orderId);
@@ -112,7 +106,6 @@ public class DispatchService {
 
     /**
      * Cancel an order.
-     * If the order was assigned, make the rider available again.
      */
     public boolean cancelOrder(String orderId) {
         DeliveryOrder order = orderStore.getOrderById(orderId);
@@ -144,21 +137,14 @@ public class DispatchService {
         return true;
     }
 
-    /**
-     * Get the next pending order (highest priority).
-     */
     public DeliveryOrder getNextPendingOrder() {
         return orderStore.getNextPendingOrder();
     }
 
-    /**
-     * Calculate path between two locations.
-     */
     public PathResult calculatePath(String from, String to) {
         return dijkstra.findShortestPath(graph, from, to);
     }
 
-    // Expose stores and graph for direct access
     public OrderStore getOrderStore() {
         return orderStore;
     }

@@ -1,83 +1,54 @@
 package com.umdelivery.core.store;
 
+import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyLinkedList;
 import com.umdelivery.core.model.Rider;
 import com.umdelivery.core.model.RiderStatus;
-import java.util.*;
 
 /**
  * Store for managing riders.
  * 
- * Data Structure: HashMap<String, Rider>
- * - O(1) lookup by rider ID
+ * REWRITTEN: strict no-library implementation.
+ * 
+ * Data Structure: MyHashMap<String, Rider>
  */
 public class RiderStore {
-    private final HashMap<String, Rider> ridersById;
+    private final MyHashMap<String, Rider> ridersById;
 
     public RiderStore() {
-        this.ridersById = new HashMap<>();
+        this.ridersById = new MyHashMap<>();
     }
 
-    /**
-     * Add a new rider.
-     * Time: O(1) average
-     */
     public void addRider(Rider rider) {
         ridersById.put(rider.getRiderId(), rider);
     }
 
-    /**
-     * Get rider by ID.
-     * Time: O(1) average
-     */
     public Rider getRiderById(String riderId) {
         return ridersById.get(riderId);
     }
 
-    /**
-     * Get all riders.
-     */
-    public Collection<Rider> getAllRiders() {
+    public MyLinkedList<Rider> getAllRiders() {
         return ridersById.values();
     }
 
-    /**
-     * Get available riders.
-     * Time: O(n) where n = number of riders
-     */
-    public List<Rider> getAvailableRiders() {
-        List<Rider> available = new ArrayList<>();
-        for (Rider rider : ridersById.values()) {
+    public MyLinkedList<Rider> getAvailableRiders() {
+        MyLinkedList<Rider> available = new MyLinkedList<>();
+        // Iterate over values in custom map
+        // MyHashMap needs to expose values/entries
+        for (MyHashMap.Entry<String, Rider> entry : ridersById.entrySet()) {
+            Rider rider = entry.getValue();
             if (rider.getStatus() == RiderStatus.AVAILABLE) {
-                available.add(rider);
+                available.addLast(rider);
             }
         }
         return available;
     }
 
-    /**
-     * Check if a rider exists.
-     */
     public boolean hasRider(String riderId) {
         return ridersById.containsKey(riderId);
     }
 
-    /**
-     * Get count of all riders.
-     */
     public int getRiderCount() {
         return ridersById.size();
-    }
-
-    /**
-     * Get count of available riders.
-     */
-    public int getAvailableCount() {
-        int count = 0;
-        for (Rider rider : ridersById.values()) {
-            if (rider.getStatus() == RiderStatus.AVAILABLE) {
-                count++;
-            }
-        }
-        return count;
     }
 }

@@ -1,0 +1,28 @@
+package com.umdelivery.api.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Health check endpoint for monitoring.
+ */
+@RestController
+public class HealthController {
+
+    private final Instant startTime = Instant.now();
+
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, Object>> health() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "UP");
+        response.put("service", "um-delivery-api");
+        response.put("timestamp", Instant.now().toString());
+        response.put("uptime", java.time.Duration.between(startTime, Instant.now()).toSeconds() + "s");
+        return ResponseEntity.ok(response);
+    }
+}

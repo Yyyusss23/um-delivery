@@ -1,13 +1,15 @@
-import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { AuthProvider } from '@/components/auth/AuthProvider';
+import { ToastContainer } from '@/components/states/UIStates';
+import { SkipToContent } from '@/lib/accessibility';
+import { Inter, Outfit } from 'next/font/google';
 import './globals.css';
-import { Sidebar } from '@/components/shell/Sidebar';
 
-const inter = Inter({ subsets: ['latin'] });
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit' });
 
-export const metadata: Metadata = {
-  title: 'UM Delivery System',
-  description: 'Campus Food Delivery Management',
+export const metadata = {
+  title: 'UM Delivery',
+  description: 'University of Malaya Campus Delivery System',
 };
 
 export default function RootLayout({
@@ -16,15 +18,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
-        <div className="flex h-screen overflow-hidden bg-gray-50">
-          <Sidebar />
-          <main className="flex-1 overflow-y-auto p-8">
-            {children}
-          </main>
-        </div>
+    <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
+      <body className="font-sans antialiased">
+        <SkipToContent />
+        <AuthProvider>
+          {children}
+          <ToastContainer />
+        </AuthProvider>
       </body>
     </html>
   );
 }
+

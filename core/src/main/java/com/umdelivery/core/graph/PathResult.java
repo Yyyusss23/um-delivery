@@ -1,21 +1,23 @@
 package com.umdelivery.core.graph;
 
-import java.util.List;
+import com.umdelivery.core.ds.MyLinkedList;
 
 /**
  * Result of a shortest path calculation.
  * Contains the path (sequence of locations) and total distance.
+ * 
+ * Uses custom MyLinkedList for strict project requirements.
  */
 public class PathResult {
-    private final List<String> path; // Sequence of location names
+    private final MyLinkedList<String> path; // Sequence of location names
     private final int totalDistance; // Sum of edge weights
 
-    public PathResult(List<String> path, int totalDistance) {
+    public PathResult(MyLinkedList<String> path, int totalDistance) {
         this.path = path;
         this.totalDistance = totalDistance;
     }
 
-    public List<String> getPath() {
+    public MyLinkedList<String> getPath() {
         return path;
     }
 
@@ -27,7 +29,7 @@ public class PathResult {
      * Check if a valid path was found.
      */
     public boolean isReachable() {
-        return path != null && !path.isEmpty();
+        return totalDistance != -1 && path != null && !path.isEmpty();
     }
 
     @Override
@@ -35,6 +37,13 @@ public class PathResult {
         if (!isReachable()) {
             return "No path found";
         }
-        return String.join(" -> ", path) + " (Distance: " + totalDistance + ")";
+        StringBuilder sb = new StringBuilder();
+        for (String loc : path) {
+            if (sb.length() > 0)
+                sb.append(" -> ");
+            sb.append(loc);
+        }
+        sb.append(" (Distance: ").append(totalDistance).append(")");
+        return sb.toString();
     }
 }

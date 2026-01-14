@@ -11,11 +11,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
 /**
- * Seed data loader for development profile.
- * Run with: mvn -pl api spring-boot:run -Dspring-boot.run.profiles=dev
+ * Seed data loader for development and H2 profiles.
+ * Run with: mvn -pl api spring-boot:run -Dspring-boot.run.profiles=h2
  */
 @Configuration
-@Profile("dev")
+@Profile({ "dev", "h2" })
 public class DevDataConfig {
 
     @Bean

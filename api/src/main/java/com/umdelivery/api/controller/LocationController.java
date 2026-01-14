@@ -1,12 +1,13 @@
 package com.umdelivery.api.controller;
 
 import com.umdelivery.api.entity.LocationEntity;
-import com.umdelivery.api.entity.RouteEntity;
 import com.umdelivery.api.repository.LocationRepository;
 import com.umdelivery.api.repository.RouteRepository;
 import com.umdelivery.core.graph.CampusGraph;
 import com.umdelivery.core.model.Edge;
 import com.umdelivery.api.service.PersistenceService;
+import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyLinkedList;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,6 +15,7 @@ import java.util.*;
 
 /**
  * REST controller for location and route management.
+ * REWRITTEN: Strict custom data structures.
  */
 @RestController
 @RequestMapping("/locations")
@@ -37,13 +39,24 @@ public class LocationController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllLocations() {
         List<LocationEntity> locations = locationRepository.findAll();
-        List<Map<String, Object>> locationList = locations.stream()
-                .map(this::locationToMap)
-                .toList();
 
-        return ResponseEntity.ok(Map.of(
-                "locations", locationList,
-                "count", locationList.size()));
+        // Manual conversion using MyLinkedList
+        MyLinkedList<Map<String, Object>> locationList = new MyLinkedList<>();
+        for (LocationEntity entity : locations) {
+            locationList.addLast(locationToMap(entity));
+        }
+
+        // Convert to standard list for response
+        List<Map<String, Object>> responseList = new ArrayList<>();
+        for (Map<String, Object> map : locationList) {
+            responseList.add(map);
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("locations", responseList);
+        response.put("count", responseList.size());
+
+        return ResponseEntity.ok(response);
     }
 
     /**
@@ -56,14 +69,14 @@ public class LocationController {
         String type = request.getOrDefault("type", "general");
 
         if (code == null || code.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Location code is required"));
+            return ResponseEntity.badRequest().body(createErrorMap("Location code is required"));
         }
         if (name == null || name.trim().isEmpty()) {
-            name = code; // Default name to code
+            name = code;
         }
 
         if (locationRepository.existsByCode(code)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Location already exists"));
+            return ResponseEntity.badRequest().body(createErrorMap("Location already exists"));
         }
 
         LocationEntity entity = new LocationEntity();
@@ -72,9 +85,11 @@ public class LocationController {
         entity.setType(type);
         entity = locationRepository.save(entity);
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Location added successfully",
-                "location", locationToMap(entity)));
+        Map<String, Object> response = new HashMap<>();
+        response.put("message", "Location added successfully");
+        response.put("location", locationToMap(entity));
+
+        return ResponseEntity.ok(response);
     }
 
     /**
@@ -84,29 +99,67 @@ public class LocationController {
     public ResponseEntity<Map<String, Object>> getGraph() {
         CampusGraph graph = persistenceService.buildGraphFromDb();
 
-        Map<String, List<Map<String, Object>>> adjacencyList = new HashMap<>();
-        for (String location : graph.getAllLocations()) {
-            List<Map<String, Object>> edges = new ArrayList<>();
+        // Use custom structures for logic
+        MyHashMap<String, MyLinkedList<Map<String, Object>>> adjacencyList = new MyHashMap<>();
+
+        MyLinkedList<String> locations = graph.getAllLocations();
+        for (String location : locations) {
+            MyLinkedList<Map<String, Object>> edges = new MyLinkedList<>();
             for (Edge edge : graph.getNeighbors(location)) {
-                edges.add(Map.of(
-                        "destination", edge.getDestination(),
-                        "distance", edge.getDistance()));
+                MyHashMap<String, Object> edgeMap = new MyHashMap<>();
+                edgeMap.put("destination", edge.getDestination());
+                edgeMap.put("distance", edge.getDistance());
+
+                // Convert edgeMap to standard Map for the list
+                // (Since we are nesting, let's keep it simple:
+                // we produce standard maps at the leaf level for easier final conversion)
+                Map<String, Object> stdEdgeMap = new HashMap<>();
+                stdEdgeMap.put("destination", edge.getDestination());
+                stdEdgeMap.put("distance", edge.getDistance());
+
+                edges.addLast(stdEdgeMap);
             }
             adjacencyList.put(location, edges);
         }
 
-        return ResponseEntity.ok(Map.of(
-                "adjacencyList", adjacencyList,
-                "locationCount", graph.getLocationCount()));
+        // Convert outer MyHashMap to standard Map
+        Map<String, Object> finalAdjacencyList = new HashMap<>();
+
+        // Iterate keys of MyHashMap
+        // We know MyHashMap has keySet() or entrySet() from core refactor
+        for (MyHashMap.Entry<String, MyLinkedList<Map<String, Object>>> entry : adjacencyList.entrySet()) {
+            String loc = entry.getKey();
+            MyLinkedList<Map<String, Object>> edgeList = entry.getValue();
+
+            // Convert MyLinkedList to ArrayList
+            List<Map<String, Object>> stdEdgeList = new ArrayList<>();
+            for (Map<String, Object> m : edgeList) {
+                stdEdgeList.add(m);
+            }
+            finalAdjacencyList.put(loc, stdEdgeList);
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("adjacencyList", finalAdjacencyList);
+        response.put("locationCount", graph.getLocationCount());
+
+        return ResponseEntity.ok(response);
     }
 
     private Map<String, Object> locationToMap(LocationEntity entity) {
-        Map<String, Object> map = new LinkedHashMap<>();
+        Map<String, Object> map = new LinkedHashMap<>(); // Use LinkedHashMap for order if desired, standard collection
+                                                         // key
         map.put("id", entity.getId());
         map.put("code", entity.getCode());
         map.put("name", entity.getName());
         map.put("type", entity.getType());
         map.put("createdAt", entity.getCreatedAt());
         return map;
+    }
+
+    private Map<String, Object> createErrorMap(String message) {
+        Map<String, Object> error = new HashMap<>();
+        error.put("error", message);
+        return error;
     }
 }

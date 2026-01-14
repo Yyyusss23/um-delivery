@@ -1,180 +1,203 @@
 package com.umdelivery.core.graph;
 
+import com.umdelivery.core.ds.MinHeap;
+import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyLinkedList;
 import com.umdelivery.core.model.Edge;
-import java.util.*;
 
 /**
  * Dijkstra's Shortest Path Algorithm implementation.
  * 
- * Uses a Priority Queue for efficient selection of the next vertex to process.
+ * REWRITTEN to use ONLY custom data structures (MinHeap, MyHashMap,
+ * MyLinkedList).
+ * No java.util libraries used for core logic.
  * 
- * Time Complexity: O(E log V)
- * - E = number of edges
- * - V = number of vertices (locations)
- * - Each vertex is added to PQ at most once: O(V log V) for all insertions
- * - Each edge is examined once: O(E log V) for decrease-key operations
- * 
- * Space Complexity: O(V)
- * - Distance map, previous map, and priority queue all store at most V entries
+ * Time Complexity: O(E log V) using Min Heap + Adjacency List
  */
 public class DijkstraShortestPath {
 
+    // Helper node for Priority Queue (Min Heap)
+    private static class DijkstraNode implements Comparable<DijkstraNode> {
+        String location;
+        int distance;
+
+        public DijkstraNode(String location, int distance) {
+            this.location = location;
+            this.distance = distance;
+        }
+
+        @Override
+        public int compareTo(DijkstraNode other) {
+            return Integer.compare(this.distance, other.distance);
+        }
+    }
+
     /**
      * Find the shortest path between two locations.
-     * 
-     * Algorithm steps:
-     * 1. Initialize distances: source = 0, all others = infinity
-     * 2. Use a priority queue to always process the vertex with smallest distance
-     * 3. For each vertex, relax all its edges (update distances if shorter path
-     * found)
-     * 4. Track the previous vertex for path reconstruction
-     * 5. Continue until destination is reached or all reachable vertices processed
-     * 
-     * @param graph       The campus graph
-     * @param source      Starting location
-     * @param destination Target location
-     * @return PathResult containing the path and total distance
      */
     public PathResult findShortestPath(CampusGraph graph, String source, String destination) {
         // Step 0: Validate input
         if (!graph.hasLocation(source)) {
             System.out.println("Error: Source location '" + source + "' not found in graph.");
-            return new PathResult(Collections.emptyList(), -1);
+            return new PathResult(new MyLinkedList<>(), -1);
         }
         if (!graph.hasLocation(destination)) {
             System.out.println("Error: Destination location '" + destination + "' not found in graph.");
-            return new PathResult(Collections.emptyList(), -1);
+            return new PathResult(new MyLinkedList<>(), -1);
         }
 
         // Step 1: Initialize data structures
+
         // distance[v] = shortest known distance from source to v
-        Map<String, Integer> distance = new HashMap<>();
+        // We initialize implicitly: if not in map, distance is INFINITY
+        MyHashMap<String, Integer> distanceMap = new MyHashMap<>();
+
         // previous[v] = the vertex before v on the shortest path
-        Map<String, String> previous = new HashMap<>();
-        // visited = set of vertices whose shortest distance is finalized
-        Set<String> visited = new HashSet<>();
+        MyHashMap<String, String> previousMap = new MyHashMap<>();
 
-        // Priority queue: orders by distance (smallest first)
-        // Entry format: [distance, location]
-        PriorityQueue<int[]> pq = new PriorityQueue<>((a, b) -> a[0] - b[0]);
-        // Map location names to indices for PQ
-        Map<String, Integer> locationIndex = new HashMap<>();
-        List<String> indexToLocation = new ArrayList<>();
+        // visited set implemented as HashMap<String, Boolean>
+        MyHashMap<String, Boolean> visited = new MyHashMap<>();
 
-        int index = 0;
-        for (String loc : graph.getAllLocations()) {
-            locationIndex.put(loc, index);
-            indexToLocation.add(loc);
-            distance.put(loc, Integer.MAX_VALUE);
-            index++;
-        }
+        // Custom Min Heap
+        // Capacity: roughly number of edges, but let's start with num locations * 2
+        // safeguard
+        MinHeap<DijkstraNode> pq = new MinHeap<>(graph.getLocationCount() * 4 + 10);
 
-        // Source distance is 0
-        distance.put(source, 0);
-        pq.offer(new int[] { 0, locationIndex.get(source) });
+        // Initialize source
+        distanceMap.put(source, 0);
+        pq.insert(new DijkstraNode(source, 0));
 
         // Step 2: Main Dijkstra loop
         while (!pq.isEmpty()) {
-            // Extract vertex with minimum distance
-            int[] current = pq.poll();
-            int currentDist = current[0];
-            String currentLocation = indexToLocation.get(current[1]);
+            DijkstraNode current = pq.extractMin();
+            String u = current.location;
+            int distU = current.distance;
 
-            // Skip if already processed (lazy deletion approach)
-            if (visited.contains(currentLocation)) {
+            // Skip if already finalized (visited)
+            if (visited.containsKey(u)) {
                 continue;
             }
+            visited.put(u, true);
 
-            // Mark as visited - shortest path to this vertex is now finalized
-            visited.add(currentLocation);
-
-            // Early termination: if we reached destination, we're done
-            if (currentLocation.equals(destination)) {
+            // Early termination
+            if (u.equals(destination)) {
                 break;
             }
 
-            // Step 3: Relax all edges from current vertex
-            for (Edge edge : graph.getNeighbors(currentLocation)) {
-                String neighbor = edge.getDestination();
+            // Optimization: if we popped a node with distance > known distance, skip
+            Integer knownDist = distanceMap.get(u);
+            if (knownDist != null && distU > knownDist) {
+                continue;
+            }
 
-                // Skip if already finalized
-                if (visited.contains(neighbor)) {
+            // Step 3: Relax edges
+            MyLinkedList<Edge> neighbors = graph.getNeighbors(u);
+            for (Edge edge : neighbors) {
+                String v = edge.getDestination();
+                int weight = edge.getDistance();
+
+                if (visited.containsKey(v)) {
                     continue;
                 }
 
-                // Calculate new potential distance
-                int newDist = currentDist + edge.getDistance();
+                int newDist = distU + weight;
+                Integer currentDistV = distanceMap.get(v);
 
-                // Step 4: If shorter path found, update distance and previous
-                if (newDist < distance.get(neighbor)) {
-                    distance.put(neighbor, newDist);
-                    previous.put(neighbor, currentLocation);
-                    // Add to priority queue (may create duplicates, handled by lazy deletion)
-                    pq.offer(new int[] { newDist, locationIndex.get(neighbor) });
+                // If new path is shorter (or no path known yet)
+                if (currentDistV == null || newDist < currentDistV) {
+                    distanceMap.put(v, newDist);
+                    previousMap.put(v, u);
+                    pq.insert(new DijkstraNode(v, newDist));
                 }
             }
         }
 
-        // Step 5: Reconstruct path from destination back to source
-        return reconstructPath(source, destination, distance, previous);
+        // Step 5: Reconstruct path
+        return reconstructPath(source, destination, distanceMap, previousMap);
     }
 
-    /**
-     * Reconstruct the shortest path from source to destination.
-     * Works backwards from destination using the 'previous' map.
-     */
     private PathResult reconstructPath(String source, String destination,
-            Map<String, Integer> distance,
-            Map<String, String> previous) {
-        // Check if destination is reachable
-        if (distance.get(destination) == Integer.MAX_VALUE) {
-            return new PathResult(Collections.emptyList(), -1);
+            MyHashMap<String, Integer> distance,
+            MyHashMap<String, String> previous) {
+
+        Integer finalDist = distance.get(destination);
+        if (finalDist == null) {
+            return new PathResult(new MyLinkedList<>(), -1);
         }
 
-        // Build path by backtracking from destination to source
-        List<String> path = new ArrayList<>();
+        // Build path backwards: Destination -> ... -> Source
+        MyLinkedList<String> path = new MyLinkedList<>();
         String current = destination;
 
+        // We'll store it in a temporary list to reverse it effectively
+        // Actually MyLinkedList has addFirst! O(1)!
+        // So we can build the path correctly from Source to Destination by adding
+        // first?
+        // No, we are traversing Dest -> Source.
+        // Dest -> addFirst -> [Dest]
+        // Prev -> addFirst -> [Prev, Dest]
+        // Source -> addFirst -> [Source, ..., Dest]
+        // Perfect! No need to reverse manually.
+
         while (current != null) {
-            path.add(current);
+            path.addFirst(current);
+            if (current.equals(source))
+                break; // Safety break
             current = previous.get(current);
         }
 
-        // Reverse to get path from source to destination
-        Collections.reverse(path);
+        // Verify start
+        if (path.isEmpty() || !path.get(0).equals(source)) {
+            // Path incomplete (should not happen if distance wasn't null, but good safety)
+            return new PathResult(new MyLinkedList<>(), -1);
+        }
 
-        return new PathResult(path, distance.get(destination));
+        return new PathResult(path, finalDist);
     }
 
     /**
      * Compute shortest path through multiple waypoints.
-     * Useful for: rider location -> pickup -> delivery
-     * 
-     * @param graph     The campus graph
-     * @param waypoints List of locations to visit in order
-     * @return Combined PathResult for the entire journey
      */
-    public PathResult findPathThroughWaypoints(CampusGraph graph, List<String> waypoints) {
+    public PathResult findPathThroughWaypoints(CampusGraph graph, MyLinkedList<String> waypoints) {
         if (waypoints.size() < 2) {
-            return new PathResult(Collections.emptyList(), -1);
+            return new PathResult(new MyLinkedList<>(), -1);
         }
 
-        List<String> fullPath = new ArrayList<>();
+        MyLinkedList<String> fullPath = new MyLinkedList<>();
         int totalDistance = 0;
 
+        // Iterate manually through waypoints
+        // waypoints: [A, B, C] -> Path(A,B) + Path(B,C)
+
         for (int i = 0; i < waypoints.size() - 1; i++) {
-            PathResult segment = findShortestPath(graph, waypoints.get(i), waypoints.get(i + 1));
+            String start = waypoints.get(i);
+            String end = waypoints.get(i + 1);
+
+            PathResult segment = findShortestPath(graph, start, end);
 
             if (!segment.isReachable()) {
-                return new PathResult(Collections.emptyList(), -1);
+                return new PathResult(new MyLinkedList<>(), -1);
             }
 
-            // Add segment to full path (avoid duplicating connection points)
+            MyLinkedList<String> segmentPath = segment.getPath();
+
+            // Add segment to full path
             if (fullPath.isEmpty()) {
-                fullPath.addAll(segment.getPath());
+                // First segment: add all
+                for (String loc : segmentPath) {
+                    fullPath.addLast(loc);
+                }
             } else {
-                // Skip first element as it's the same as last element of previous segment
-                fullPath.addAll(segment.getPath().subList(1, segment.getPath().size()));
+                // Subsequent segments: skip first element (duplicate of previous segment's end)
+                // segmentPath: [B, ..., C]
+                boolean first = true;
+                for (String loc : segmentPath) {
+                    if (first) {
+                        first = false;
+                        continue;
+                    }
+                    fullPath.addLast(loc);
+                }
             }
             totalDistance += segment.getTotalDistance();
         }

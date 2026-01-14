@@ -4,6 +4,7 @@ import com.umdelivery.api.entity.LocationEntity;
 import com.umdelivery.api.entity.RouteEntity;
 import com.umdelivery.api.repository.LocationRepository;
 import com.umdelivery.api.repository.RouteRepository;
+import com.umdelivery.core.ds.MyLinkedList;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,6 +12,7 @@ import java.util.*;
 
 /**
  * REST controller for route management.
+ * REWRITTEN: Strict custom data structures.
  */
 @RestController
 @RequestMapping("/routes")
@@ -30,13 +32,24 @@ public class RouteController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllRoutes() {
         List<RouteEntity> routes = routeRepository.findAllWithLocations();
-        List<Map<String, Object>> routeList = routes.stream()
-                .map(this::routeToMap)
-                .toList();
 
-        return ResponseEntity.ok(Map.of(
-                "routes", routeList,
-                "count", routeList.size()));
+        // Use custom list for logic
+        MyLinkedList<Map<String, Object>> routeListWrapper = new MyLinkedList<>();
+        for (RouteEntity route : routes) {
+            routeListWrapper.addLast(routeToMap(route));
+        }
+
+        // Convert to standard list for response
+        List<Map<String, Object>> responseList = new ArrayList<>();
+        for (Map<String, Object> map : routeListWrapper) {
+            responseList.add(map);
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("routes", responseList);
+        response.put("count", responseList.size());
+
+        return ResponseEntity.ok(response);
     }
 
     /**
@@ -49,10 +62,10 @@ public class RouteController {
         Integer distance = (Integer) request.get("distance");
 
         if (fromCode == null || toCode == null || distance == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "from, to, and distance are required"));
+            return ResponseEntity.badRequest().body(createError("from, to, and distance are required"));
         }
         if (distance <= 0) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Distance must be positive"));
+            return ResponseEntity.badRequest().body(createError("Distance must be positive"));
         }
 
         LocationEntity fromLocation = locationRepository.findByCode(fromCode)
@@ -66,18 +79,26 @@ public class RouteController {
         route.setDistanceM(distance);
         route = routeRepository.save(route);
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Route added successfully (bidirectional)",
-                "route", routeToMap(route)));
+        Map<String, Object> response = new HashMap<>();
+        response.put("message", "Route added successfully (bidirectional)");
+        response.put("route", routeToMap(route));
+
+        return ResponseEntity.ok(response);
     }
 
     private Map<String, Object> routeToMap(RouteEntity entity) {
-        Map<String, Object> map = new LinkedHashMap<>();
+        Map<String, Object> map = new LinkedHashMap<>(); // keeping order
         map.put("id", entity.getId());
         map.put("from", entity.getFromLocation().getCode());
         map.put("to", entity.getToLocation().getCode());
         map.put("distance", entity.getDistanceM());
         map.put("createdAt", entity.getCreatedAt());
+        return map;
+    }
+
+    private Map<String, Object> createError(String message) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("error", message);
         return map;
     }
 }

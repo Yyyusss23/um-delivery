@@ -8,21 +8,23 @@ import com.umdelivery.core.graph.*;
 import com.umdelivery.core.model.*;
 import com.umdelivery.core.service.DispatchService;
 import com.umdelivery.core.store.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Service that bridges database persistence with core logic.
- * 
- * Pattern: Load DB → Build Core → Execute Core Logic → Persist Results
- * 
- * This keeps all DS/algorithm logic in core module while API handles
- * persistence.
+ * REWRITTEN: Strict no-library for logic sequences.
  */
 @Service
 public class PersistenceService {
+
+    private static final Logger log = LoggerFactory.getLogger(PersistenceService.class);
 
     private final LocationRepository locationRepository;
     private final RouteRepository routeRepository;
@@ -48,17 +50,14 @@ public class PersistenceService {
 
     /**
      * Build CampusGraph from database.
-     * Loads all locations and routes into core's graph structure.
      */
     public CampusGraph buildGraphFromDb() {
         CampusGraph graph = new CampusGraph();
 
-        // Add all locations
         for (LocationEntity loc : locationRepository.findAll()) {
             graph.addLocation(loc.getCode());
         }
 
-        // Add all routes (undirected edges)
         for (RouteEntity route : routeRepository.findAllWithLocations()) {
             graph.addRoute(
                     route.getFromLocation().getCode(),
@@ -71,7 +70,6 @@ public class PersistenceService {
 
     /**
      * Build OrderStore from database.
-     * Loads all orders into core's data structures (HashMap + PQ + LinkedList).
      */
     public OrderStore buildOrderStoreFromDb() {
         OrderStore store = new OrderStore();
@@ -114,7 +112,6 @@ public class PersistenceService {
      */
     @Transactional
     public PathResult assignOrder(UUID orderId, UUID riderId) {
-        // Load order and rider entities
         OrderEntity orderEntity = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
         RiderEntity riderEntity = riderRepository.findById(riderId)
@@ -127,7 +124,6 @@ public class PersistenceService {
             throw new IllegalStateException("Rider is not available");
         }
 
-        // Build core structures and compute path using Dijkstra
         CampusGraph graph = buildGraphFromDb();
         DijkstraShortestPath dijkstra = new DijkstraShortestPath();
 
@@ -135,10 +131,11 @@ public class PersistenceService {
                 ? riderEntity.getCurrentLocation().getCode()
                 : orderEntity.getPickupLocation().getCode();
 
-        List<String> waypoints = Arrays.asList(
-                riderLocation,
-                orderEntity.getPickupLocation().getCode(),
-                orderEntity.getDeliveryLocation().getCode());
+        // Custom list for waypoints
+        com.umdelivery.core.ds.MyLinkedList<String> waypoints = new com.umdelivery.core.ds.MyLinkedList<>();
+        waypoints.addLast(riderLocation);
+        waypoints.addLast(orderEntity.getPickupLocation().getCode());
+        waypoints.addLast(orderEntity.getDeliveryLocation().getCode());
 
         PathResult pathResult = dijkstra.findPathThroughWaypoints(graph, waypoints);
 
@@ -146,23 +143,25 @@ public class PersistenceService {
             throw new IllegalStateException("No valid path found for delivery");
         }
 
-        // Update order status
         orderEntity.setStatus("assigned");
         orderEntity.setAssignedRider(riderEntity);
         orderRepository.save(orderEntity);
 
-        // Update rider status
         riderEntity.setStatus("delivering");
         riderRepository.save(riderEntity);
 
-        // Log dispatch event
         DispatchEventEntity event = new DispatchEventEntity();
         event.setOrder(orderEntity);
         event.setRider(riderEntity);
         event.setEventType("assigned");
         event.setTotalDistanceM(pathResult.getTotalDistance());
         try {
-            event.setPathJson(objectMapper.writeValueAsString(pathResult.getPath()));
+            // Convert path to standard list ONLY for JSON serialization
+            List<String> pathList = new ArrayList<>();
+            for (String s : pathResult.getPath()) {
+                pathList.add(s);
+            }
+            event.setPathJson(objectMapper.writeValueAsString(pathList));
         } catch (JsonProcessingException e) {
             event.setPathJson("[]");
         }
@@ -171,9 +170,6 @@ public class PersistenceService {
         return pathResult;
     }
 
-    /**
-     * Complete order, update rider location.
-     */
     @Transactional
     public void completeOrder(UUID orderId) {
         OrderEntity orderEntity = orderRepository.findById(orderId)
@@ -185,12 +181,10 @@ public class PersistenceService {
 
         RiderEntity riderEntity = orderEntity.getAssignedRider();
         if (riderEntity != null) {
-            // Update rider location to delivery location
             riderEntity.setCurrentLocation(orderEntity.getDeliveryLocation());
             riderEntity.setStatus("available");
             riderRepository.save(riderEntity);
 
-            // Log event
             DispatchEventEntity event = new DispatchEventEntity();
             event.setOrder(orderEntity);
             event.setRider(riderEntity);
@@ -202,9 +196,6 @@ public class PersistenceService {
         orderRepository.save(orderEntity);
     }
 
-    /**
-     * Cancel order, free up rider if assigned.
-     */
     @Transactional
     public void cancelOrder(UUID orderId) {
         OrderEntity orderEntity = orderRepository.findById(orderId)
@@ -219,7 +210,6 @@ public class PersistenceService {
             riderEntity.setStatus("available");
             riderRepository.save(riderEntity);
 
-            // Log event
             DispatchEventEntity event = new DispatchEventEntity();
             event.setOrder(orderEntity);
             event.setRider(riderEntity);
@@ -232,7 +222,11 @@ public class PersistenceService {
         orderRepository.save(orderEntity);
     }
 
-    // Entity-to-Core conversion helpers
+    @Transactional
+    public void saveOrder(OrderEntity order) {
+        orderRepository.save(order);
+    }
+
     private DeliveryOrder entityToOrder(OrderEntity entity) {
         DeliveryOrder order = new DeliveryOrder(
                 entity.getOrderCode(),
@@ -260,13 +254,20 @@ public class PersistenceService {
     }
 
     private OrderStatus mapStatus(String status) {
-        return switch (status) {
-            case "pending" -> OrderStatus.PENDING;
-            case "assigned" -> OrderStatus.ASSIGNED;
-            case "delivering" -> OrderStatus.DELIVERING;
-            case "delivered" -> OrderStatus.DELIVERED;
-            case "cancelled" -> OrderStatus.CANCELLED;
-            default -> OrderStatus.PENDING;
-        };
+        // Switch compliant with Java 17
+        switch (status) {
+            case "pending":
+                return OrderStatus.PENDING;
+            case "assigned":
+                return OrderStatus.ASSIGNED;
+            case "delivering":
+                return OrderStatus.DELIVERING;
+            case "delivered":
+                return OrderStatus.DELIVERED;
+            case "cancelled":
+                return OrderStatus.CANCELLED;
+            default:
+                return OrderStatus.PENDING;
+        }
     }
 }
