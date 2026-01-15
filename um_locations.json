@@ -1,0 +1,82 @@
+[
+  {
+    "name": "Fakulti Kejuruteraan",
+    "fullName": "Universiti Malaya Fakulti Kejuruteraan",
+    "lat": 3.1190994,
+    "lng": 101.6556465,
+    "type": "academic",
+    "nominatimName": "Jabatan Bioperubatan UM / Fakulti Kejuruteraan (Utara), Lingkungan Budi, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Sains",
+    "fullName": "Universiti Malaya Fakulti Sains",
+    "lat": 3.1290831,
+    "lng": 101.6509503,
+    "type": "academic",
+    "nominatimName": "Tempat Letak Kereta Terbuka Fakulti Sains Komputer dan Teknologi Maklumat Universiti Malaya, Lingkaran Wawasan, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Sastera dan Sains Sosial",
+    "fullName": "Universiti Malaya Fakulti Sastera dan Sains Sosial",
+    "lat": 3.1206271,
+    "lng": 101.6507876,
+    "type": "academic",
+    "nominatimName": "I08 - Anjung Ilmu Fakulti Sastera dan Sains Sosial, Susur Cerdas, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Undang-Undang",
+    "fullName": "Universiti Malaya Fakulti Undang-Undang",
+    "lat": 3.1180238,
+    "lng": 101.6612325,
+    "type": "academic",
+    "nominatimName": "Fakulti Undang-Undang, Lingkungan Budi, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Perubatan",
+    "fullName": "Universiti Malaya Fakulti Perubatan",
+    "lat": 3.1151913,
+    "lng": 101.6528649,
+    "type": "academic",
+    "nominatimName": "Fakulti Perubatan, Persiaran Gagasan, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Pergigian",
+    "fullName": "Universiti Malaya Fakulti Pergigian",
+    "lat": 3.1111587,
+    "lng": 101.6530385,
+    "type": "academic",
+    "nominatimName": "Fakulti Pergigian, Lorong Motosikal Lebuhraya Persekutuan, Pantai Dalam, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Alam Bina",
+    "fullName": "Universiti Malaya Fakulti Alam Bina",
+    "lat": 3.1162085,
+    "lng": 101.6558587,
+    "type": "academic",
+    "nominatimName": "Fakulti Alam Bina, Susur Reka, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Pendidikan",
+    "fullName": "Universiti Malaya Fakulti Pendidikan",
+    "lat": 3.1201602,
+    "lng": 101.6524882,
+    "type": "academic",
+    "nominatimName": "Fakulti Pendidikan, Persiaran Ilmu, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Fakulti Seni Kreatif",
+    "fullName": "Universiti Malaya Fakulti Seni Kreatif",
+    "lat": 3.1211432,
+    "lng": 101.6570026,
+    "type": "academic",
+    "nominatimName": "Fakulti Seni Kreatif, Lingkungan Budi, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "name": "Pusat Sukan",
+    "fullName": "Universiti Malaya Pusat Sukan",
+    "lat": 3.1301621,
+    "lng": 101.6593175,
+    "type": "facility",
+    "nominatimName": "Pusat Sukan Universiti Malaya, Lingkaran Wawasan, Bangsar, Kuala Lumpur, 59100, Malaysia"
+  }
+]

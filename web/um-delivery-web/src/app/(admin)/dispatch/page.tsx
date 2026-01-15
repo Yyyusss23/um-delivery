@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Order, Rider, OrderStatus } from '@/lib/types';
+import { Order, Driver, OrderStatus } from '@/lib/types';
 import { apiClient } from '@/lib/api';
 import { OrderCard, OrderCardList, DensityMode } from '@/components/orders/OrderCard';
-import { RiderCard, RiderCardList } from '@/components/riders/RiderCard';
+import { DriverCard, DriverCardList } from '@/components/drivers/DriverCard';
 import { StatusBadge, InfoChip } from '@/components/ui/Badges';
 import { DensityToggle, useKeyboardShortcuts, KeyboardShortcutsOverlay, FreshnessIndicator } from '@/components/ui/Controls';
 import { Button } from '@/components/ui/button';
@@ -23,19 +23,19 @@ const POLLING_INTERVAL = 10000; // 10s per spec
 export default function DispatchPage() {
     // Data state
     const [orders, setOrders] = useState<Order[]>([]);
-    const [riders, setRiders] = useState<Rider[]>([]);
+    const [drivers, setDrivers] = useState<Driver[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
     // UI state
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-    const [selectedRider, setSelectedRider] = useState<Rider | null>(null);
+    const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
     const [density, setDensity] = useState<DensityMode>('compact');
     const [urgentOnly, setUrgentOnly] = useState(false);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [isAssigning, setIsAssigning] = useState(false);
-    const [undoState, setUndoState] = useState<{ orderId: string; previousRider?: string; timeout: NodeJS.Timeout } | null>(null);
+    const [undoState, setUndoState] = useState<{ orderId: string; previousDriver?: string; timeout: NodeJS.Timeout } | null>(null);
 
     // Audio setting
     const { audioEnabled, toggleAudio } = useAudioSetting();
@@ -63,22 +63,22 @@ export default function DispatchPage() {
     // Audio alert for new urgent orders
     useUrgentOrderAlert({ urgentCount, enabled: audioEnabled });
 
-    // Available riders only
-    const availableRiders = useMemo(() => {
-        const list = Array.isArray(riders) ? riders : [];
+    // Available drivers only
+    const availableDrivers = useMemo(() => {
+        const list = Array.isArray(drivers) ? drivers : [];
         return list.filter(r => r.status === 'available');
-    }, [riders]);
+    }, [drivers]);
 
     // Fetch data
     const fetchData = useCallback(async () => {
         try {
             setError(null);
-            const [ordersRes, ridersRes] = await Promise.all([
+            const [ordersRes, driversRes] = await Promise.all([
                 apiClient.getOrders(),
-                apiClient.getRiders(),
+                apiClient.getDrivers(),
             ]);
             setOrders(ordersRes.orders);
-            setRiders(ridersRes);
+            setDrivers(driversRes);
             setLastUpdated(new Date());
         } catch (err) {
             setError('Failed to load dispatch data');
@@ -96,27 +96,27 @@ export default function DispatchPage() {
 
     // Handle assignment
     const handleAssign = async () => {
-        if (!selectedOrder || !selectedRider) return;
+        if (!selectedOrder || !selectedDriver) return;
 
         setIsAssigning(true);
         try {
-            await apiClient.assignOrder(selectedOrder.id, selectedRider.id);
+            await apiClient.assignOrder(selectedOrder.id, selectedDriver.id);
 
             // Success - update local state
             setOrders(prev => prev.map(o =>
                 o.id === selectedOrder.id
-                    ? { ...o, status: OrderStatus.ASSIGNED, assignedRider: selectedRider.name, assignedRiderCode: selectedRider.riderCode }
+                    ? { ...o, status: OrderStatus.ASSIGNED, assignedDriver: selectedDriver.name, assignedDriverCode: selectedDriver.driverCode }
                     : o
             ));
-            setRiders(prev => prev.map(r =>
-                r.id === selectedRider.id
+            setDrivers(prev => prev.map(r =>
+                r.id === selectedDriver.id
                     ? { ...r, status: 'delivering' as const, activeOrderId: selectedOrder.id }
                     : r
             ));
 
             // Show toast with undo
             const orderId = selectedOrder.id;
-            showToast('success', `Assigned to ${selectedRider.name}`);
+            showToast('success', `Assigned to ${selectedDriver.name}`);
 
             // Set up undo state (30 seconds)
             if (undoState?.timeout) {
@@ -129,7 +129,7 @@ export default function DispatchPage() {
 
             // Clear selection
             setSelectedOrder(null);
-            setSelectedRider(null);
+            setSelectedDriver(null);
 
         } catch (err) {
             showToast('error', 'Failed to assign order');
@@ -141,7 +141,7 @@ export default function DispatchPage() {
 
     // Keyboard navigation
     const orderIndex = selectedOrder ? pendingOrders.findIndex(o => o.id === selectedOrder.id) : -1;
-    const riderIndex = selectedRider ? availableRiders.findIndex(r => r.id === selectedRider.id) : -1;
+    const driverIndex = selectedDriver ? availableDrivers.findIndex(r => r.id === selectedDriver.id) : -1;
 
     useKeyboardShortcuts({
         onArrowDown: () => {
@@ -155,23 +155,23 @@ export default function DispatchPage() {
             setSelectedOrder(pendingOrders[nextIndex]);
         },
         onArrowRight: () => {
-            if (!selectedOrder || availableRiders.length === 0) return;
-            const nextIndex = riderIndex < availableRiders.length - 1 ? riderIndex + 1 : 0;
-            setSelectedRider(availableRiders[nextIndex]);
+            if (!selectedOrder || availableDrivers.length === 0) return;
+            const nextIndex = driverIndex < availableDrivers.length - 1 ? driverIndex + 1 : 0;
+            setSelectedDriver(availableDrivers[nextIndex]);
         },
         onArrowLeft: () => {
-            if (!selectedOrder || availableRiders.length === 0) return;
-            const nextIndex = riderIndex > 0 ? riderIndex - 1 : availableRiders.length - 1;
-            setSelectedRider(availableRiders[nextIndex]);
+            if (!selectedOrder || availableDrivers.length === 0) return;
+            const nextIndex = driverIndex > 0 ? driverIndex - 1 : availableDrivers.length - 1;
+            setSelectedDriver(availableDrivers[nextIndex]);
         },
         onEnter: () => {
-            if (selectedOrder && selectedRider && !isAssigning) {
+            if (selectedOrder && selectedDriver && !isAssigning) {
                 handleAssign();
             }
         },
         onEscape: () => {
             setSelectedOrder(null);
-            setSelectedRider(null);
+            setSelectedDriver(null);
         },
         onP: () => {
             if (pendingOrders.length === 0) return;
@@ -323,28 +323,28 @@ export default function DispatchPage() {
                                 </div>
                             </div>
 
-                            {/* Available Riders */}
+                            {/* Available Drivers */}
                             <div className="flex-1 overflow-y-auto p-6">
                                 <h3 className="font-semibold text-slate-700 mb-4">
-                                    Available Riders ({availableRiders.length})
+                                    Available Drivers ({availableDrivers.length})
                                 </h3>
 
-                                {availableRiders.length === 0 ? (
+                                {availableDrivers.length === 0 ? (
                                     <EmptyState
-                                        title="No available riders"
-                                        description="All riders are currently busy or offline"
+                                        title="No available drivers"
+                                        description="All drivers are currently busy or offline"
                                     />
                                 ) : (
-                                    <RiderCardList
-                                        riders={availableRiders}
-                                        selectedId={selectedRider?.id}
-                                        onSelect={setSelectedRider}
+                                    <DriverCardList
+                                        drivers={availableDrivers}
+                                        selectedId={selectedDriver?.id}
+                                        onSelect={setSelectedDriver}
                                     />
                                 )}
                             </div>
 
                             {/* Assignment Action */}
-                            {selectedRider && (
+                            {selectedDriver && (
                                 <div className="px-6 py-4 border-t border-slate-200 bg-white">
                                     <div className="flex items-center justify-between mb-3">
                                         <div className="text-sm text-slate-600">
@@ -352,7 +352,7 @@ export default function DispatchPage() {
                                         </div>
                                         <div className="flex items-center gap-2 text-sm text-emerald-600">
                                             <Route className="h-4 w-4" />
-                                            <span>Suggested: {selectedRider.name} (closest)</span>
+                                            <span>Suggested: {selectedDriver.name} (closest)</span>
                                         </div>
                                     </div>
 
@@ -361,7 +361,7 @@ export default function DispatchPage() {
                                         disabled={isAssigning}
                                         className="w-full h-12 text-base font-semibold bg-primary hover:bg-primary/90"
                                     >
-                                        {isAssigning ? 'Assigning...' : `Assign to ${selectedRider.name}`}
+                                        {isAssigning ? 'Assigning...' : `Assign to ${selectedDriver.name}`}
                                     </Button>
 
                                     <p className="text-xs text-slate-500 text-center mt-2">

@@ -1,7 +1,7 @@
 import { DashboardHeader } from './DashboardHeader';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DispatchCenter } from './DispatchCenter';
-import { RiderPanel } from './RiderPanel';
+import { DriverPanel } from './DriverPanel';
 
 export function AdminDashboard() {
   return (
@@ -20,7 +20,7 @@ export function AdminDashboard() {
         </main>
 
         {/* Right Panel */}
-        <RiderPanel />
+        <DriverPanel />
       </div>
     </div>
   );

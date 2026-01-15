@@ -15,7 +15,7 @@ import java.util.List;
 @Configuration
 public class CorsConfig {
 
-    @org.springframework.beans.factory.annotation.Value("${FRONTEND_ORIGIN:http://localhost:3000}")
+    @org.springframework.beans.factory.annotation.Value("${FRONTEND_ORIGIN:http://localhost:3000,http://localhost:3001}")
     private String frontendOrigin;
 
     @Bean

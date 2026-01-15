@@ -14,7 +14,7 @@ import java.util.Scanner;
 public class App {
     private final CampusGraph graph;
     private final OrderStore orderStore;
-    private final RiderStore riderStore;
+    private final DriverStore driverStore;
     private final DispatchService dispatchService;
     private final Scanner scanner;
     private long orderSequence = 1;
@@ -22,8 +22,8 @@ public class App {
     public App() {
         this.graph = new CampusGraph();
         this.orderStore = new OrderStore();
-        this.riderStore = new RiderStore();
-        this.dispatchService = new DispatchService(orderStore, riderStore, graph);
+        this.driverStore = new DriverStore();
+        this.dispatchService = new DispatchService(orderStore, driverStore, graph);
         this.scanner = new Scanner(System.in);
     }
 
@@ -59,16 +59,17 @@ public class App {
         graph.addRoute("Student Center", "Hostel A", 130);
         graph.addRoute("Admin Building", "Student Center", 90);
 
-        riderStore.addRider(new Rider("R001", "Ali", "Main Gate"));
-        riderStore.addRider(new Rider("R002", "Mei Ling", "Cafeteria"));
-        riderStore.addRider(new Rider("R003", "Raj", "Sports Complex"));
+        // Drivers with String location constructor (Lat/Lon default to 0)
+        driverStore.addDriver(new Driver("DR001", "Ali", "Main Gate"));
+        driverStore.addDriver(new Driver("DR002", "Mei Ling", "Cafeteria"));
+        driverStore.addDriver(new Driver("DR003", "Raj", "Sports Complex"));
 
         addSampleOrder("ORD001", "Ahmad", "Cafeteria", "Hostel A", 1);
         addSampleOrder("ORD002", "Sarah", "Library", "Engineering Block", 2);
         addSampleOrder("ORD003", "Wei Ming", "Cafeteria", "Hostel B", 1);
 
         System.out.println("Seed data loaded: " + graph.getLocationCount() + " locations, "
-                + riderStore.getRiderCount() + " riders, " + orderStore.getOrderCount() + " orders");
+                + driverStore.getDriverCount() + " drivers, " + orderStore.getOrderCount() + " orders");
         System.out.println();
     }
 
@@ -90,7 +91,7 @@ public class App {
                     manageOrders();
                     break;
                 case "3":
-                    manageRiders();
+                    manageDrivers();
                     break;
                 case "4":
                     dispatchMenu();
@@ -119,7 +120,7 @@ public class App {
         System.out.println("========================================");
         System.out.println("1. Manage Locations & Routes");
         System.out.println("2. Manage Orders");
-        System.out.println("3. Manage Riders");
+        System.out.println("3. Manage Drivers");
         System.out.println("4. Dispatch (Assign/Complete/Cancel)");
         System.out.println("5. Search");
         System.out.println("6. Pathfinding Demo");
@@ -270,30 +271,30 @@ public class App {
             System.out.println("Not found");
     }
 
-    private void manageRiders() {
+    private void manageDrivers() {
         while (true) {
             System.out.println("\n1.Add 2.ViewAll 3.ViewAvail 4.Details 0.Back");
             String ch = scanner.nextLine().trim();
             switch (ch) {
                 case "1":
-                    addRider();
+                    addDriver();
                     break;
                 case "2":
-                    MyLinkedList<Rider> all = riderStore.getAllRiders();
+                    MyLinkedList<Driver> all = driverStore.getAllDrivers();
                     if (all.isEmpty())
-                        System.out.println("No riders found.");
+                        System.out.println("No drivers found.");
                     else
-                        for (Rider r : all)
+                        for (Driver r : all)
                             System.out.println(r);
                     break;
                 case "3":
-                    MyLinkedList<Rider> avail = riderStore.getAvailableRiders();
-                    for (Rider r : avail)
+                    MyLinkedList<Driver> avail = driverStore.getAvailableDrivers();
+                    for (Driver r : avail)
                         System.out.println(r);
                     break;
                 case "4":
                     System.out.print("ID: ");
-                    Rider r = riderStore.getRiderById(scanner.nextLine().trim());
+                    Driver r = driverStore.getDriverById(scanner.nextLine().trim());
                     System.out.println(r != null ? r : "Not found");
                     break;
                 case "0":
@@ -302,14 +303,15 @@ public class App {
         }
     }
 
-    private void addRider() {
+    private void addDriver() {
         System.out.print("ID: ");
         String id = scanner.nextLine().trim();
         System.out.print("Name: ");
         String name = scanner.nextLine().trim();
-        System.out.print("Loc: ");
+        System.out.print("Location (Node Name): ");
         String loc = scanner.nextLine().trim();
-        riderStore.addRider(new Rider(id, name, loc));
+        // Console app uses Node Name primarily
+        driverStore.addDriver(new Driver(id, name, loc));
         System.out.println("Added.");
     }
 
@@ -340,7 +342,7 @@ public class App {
     private void assignOrder() {
         System.out.print("Order ID: ");
         String oid = scanner.nextLine().trim();
-        System.out.print("Rider ID: ");
+        System.out.print("Driver ID: ");
         String rid = scanner.nextLine().trim();
         PathResult res = dispatchService.assignOrder(oid, rid);
         if (res != null) {

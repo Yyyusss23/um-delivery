@@ -142,13 +142,13 @@ export const notifications = {
         tag: `order-${orderCode}`,
     }),
 
-    orderAssigned: (orderCode: string, riderName: string) => ({
+    orderAssigned: (orderCode: string, driverName: string) => ({
         title: '📦 Order Assigned',
-        body: `Order ${orderCode} assigned to ${riderName}`,
+        body: `Order ${orderCode} assigned to ${driverName}`,
         tag: `order-${orderCode}`,
     }),
 
-    riderPickedUp: (orderCode: string) => ({
+    driverPickedUp: (orderCode: string) => ({
         title: '🚀 Order Picked Up',
         body: `Your order ${orderCode} is on the way!`,
         tag: `order-${orderCode}`,

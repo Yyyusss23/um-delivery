@@ -2,11 +2,11 @@ import {
     Order,
     OrderDetail,
     OrderTrack,
-    Rider,
+    Driver,
     Location,
     StatsResponse,
     OrdersResponse,
-    RidersResponse,
+    DriversResponse,
     LocationsResponse,
     AssignResponse,
     ApiError,
@@ -104,6 +104,8 @@ class ApiClient {
         pickupLocation: string;
         deliveryLocation: string;
         priority: number;
+        description?: string;
+        requiresCare?: boolean;
         notes?: string;
     }): Promise<Order> {
         return this.request<Order>('/orders', {
@@ -112,10 +114,10 @@ class ApiClient {
         });
     }
 
-    async assignOrder(orderId: string, riderId: string): Promise<AssignResponse> {
+    async assignOrder(orderId: string, driverId: string): Promise<AssignResponse> {
         return this.request<AssignResponse>(`/orders/${orderId}/assign`, {
             method: 'POST',
-            body: JSON.stringify({ riderId }),
+            body: JSON.stringify({ driverId }),
         });
     }
 
@@ -150,39 +152,123 @@ class ApiClient {
     }
 
     // ==========================================
-    // Riders
+    // Marketplace (Drivers)
     // ==========================================
 
-    async getRiders(status?: string): Promise<Rider[]> {
+    async getAvailableOrders(): Promise<Order[]> {
+        return this.request<Order[]>('/orders/available');
+    }
+
+    async acceptOrder(orderId: string, driverId: string): Promise<{ success: boolean; order: Order }> {
+        return this.request<{ success: boolean; order: Order }>(`/orders/${orderId}/accept`, {
+            method: 'POST',
+            body: JSON.stringify({ driverId }),
+        });
+    }
+
+    // ==========================================
+    // Drivers
+    // ==========================================
+
+    async getDrivers(status?: string): Promise<Driver[]> {
         const query = status ? `?status=${status}` : '';
-        const res = await this.request<RidersResponse>(`/riders${query}`);
-        return res.riders;
+        const res = await this.request<DriversResponse>(`/drivers${query}`);
+        return res.drivers;
     }
 
-    async getRider(id: string): Promise<Rider> {
-        return this.request<Rider>(`/riders/${id}`);
+    async getDriver(id: string): Promise<Driver> {
+        return this.request<Driver>(`/drivers/${id}`);
     }
 
-    async getRiderOrders(riderCode?: string): Promise<OrdersResponse> {
-        if (riderCode) {
-            return this.request<OrdersResponse>(`/orders?riderCode=${riderCode}`);
+    async getDriverOrders(driverCode?: string): Promise<OrdersResponse> {
+        if (driverCode) {
+            return this.request<OrdersResponse>(`/orders?driverCode=${driverCode}`);
         }
-        return this.request<OrdersResponse>('/orders'); // Fallback (returns all, useful for debugging if code missing)
+        return this.request<OrdersResponse>('/orders'); // Fallback
     }
 
-    async updateRiderStatus(status: 'available' | 'offline'): Promise<Rider> {
-        return this.request<Rider>('/rider/status', {
+    async addDriver(data: {
+        plateNumber: string;
+        name: string;
+        email: string;
+        phone: string;
+        vehicleType: string;
+        maxCapacity: number;
+        vehiclePhoto: string;
+        hasCarrierBag: boolean;
+        currentLocation?: string
+    }): Promise<Driver> {
+        const res = await this.request<{ message: string; driver: Driver }>('/drivers/register', {
+            method: 'POST',
+            body: JSON.stringify(data),
+        });
+        return res.driver;
+    }
+
+    async updateDriver(id: string, updates: { status?: string; currentLocation?: string }): Promise<Driver> {
+        const res = await this.request<{ message: string; driver: Driver }>(`/drivers/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(updates),
+        });
+        return res.driver;
+    }
+
+    async approveDriver(id: string): Promise<Driver> {
+        const res = await this.request<{ message: string; driver: Driver }>(`/drivers/${id}/approve`, {
+            method: 'POST',
+        });
+        return res.driver;
+    }
+
+    async rejectDriver(id: string): Promise<Driver> {
+        const res = await this.request<{ message: string; driver: Driver }>(`/drivers/${id}/reject`, {
+            method: 'POST',
+        });
+        return res.driver;
+    }
+
+    async banDriver(id: string): Promise<Driver> {
+        const res = await this.request<{ message: string; driver: Driver }>(`/drivers/${id}/ban`, {
+            method: 'POST',
+        });
+        return res.driver;
+    }
+
+    async deleteDriver(id: string): Promise<void> {
+        return this.request<void>(`/drivers/${id}`, {
+            method: 'DELETE',
+        });
+    }
+
+    async updateDriverStatus(status: 'available' | 'offline'): Promise<Driver> {
+        return this.request<Driver>('/driver/status', {
             method: 'PATCH',
             body: JSON.stringify({ status }),
         });
     }
 
+    async requestDriverUpdate(id: string, updates: Record<string, any>): Promise<Driver> {
+        const res = await this.request<{ message: string; driver: Driver }>(`/drivers/${id}/request-update`, {
+            method: 'POST',
+            body: JSON.stringify(updates),
+        });
+        return res.driver;
+    }
+
+    async resolveDriverUpdate(id: string, action: 'approve' | 'reject'): Promise<Driver> {
+        const res = await this.request<{ message: string; driver: Driver }>(`/drivers/${id}/resolve-update`, {
+            method: 'POST',
+            body: JSON.stringify({ action }),
+        });
+        return res.driver;
+    }
+
     // ==========================================
-    // Student
+    // Sender
     // ==========================================
 
-    async getStudentOrders(): Promise<OrdersResponse> {
-        return this.request<OrdersResponse>('/student/orders');
+    async getSenderOrders(): Promise<OrdersResponse> {
+        return this.request<OrdersResponse>('/orders');
     }
 
     // ==========================================
@@ -201,10 +287,25 @@ class ApiClient {
     async getGraph(): Promise<{ adjacencyList: Record<string, Array<{ destination: string; distance: number }>>; locationCount: number }> {
         return this.request('/graph');
     }
+
+    // ==========================================
+    // Analytics
+    // ==========================================
+
+    async getRevenueStats(): Promise<any[]> {
+        return this.request<any[]>('/stats/revenue');
+    }
+
+    async getActivityStats(): Promise<any[]> {
+        return this.request<any[]>('/stats/activity');
+    }
+
+    async getDriverPerformance(): Promise<any[]> {
+        return this.request<any[]>('/stats/performance');
+    }
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);
 
 // Legacy compatibility export (deprecated)
 export const api = apiClient;
-

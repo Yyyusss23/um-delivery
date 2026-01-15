@@ -24,12 +24,12 @@ export function TrackingMapView() {
         />
       </svg>
 
-      {/* Rider Location Marker (Blue Dot - Moving) */}
+      {/* Driver Location Marker (Blue Dot - Moving) */}
       <div className="absolute" style={{ top: '80px', left: '280px', zIndex: 2 }}>
         <div className="relative">
           {/* Pulsing Ring */}
           <div className="absolute -inset-2 bg-blue-400 rounded-full animate-ping opacity-75"></div>
-          {/* Rider Marker */}
+          {/* Driver Marker */}
           <div className="relative w-10 h-10 bg-blue-600 rounded-full border-4 border-white shadow-lg flex items-center justify-center">
             <Navigation className="w-5 h-5 text-white" style={{ transform: 'rotate(45deg)' }} />
           </div>

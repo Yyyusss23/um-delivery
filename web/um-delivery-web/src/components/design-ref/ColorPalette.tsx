@@ -19,7 +19,7 @@ export function ColorPalette() {
 
   const roleColors: ColorItem[] = [
     { name: 'Admin', hex: '#6366F1', description: 'Admin user role' },
-    { name: 'Rider', hex: '#3B82F6', description: 'Delivery rider role' },
+    { name: 'Driver', hex: '#3B82F6', description: 'Delivery driver role' },
     { name: 'Student', hex: '#10B981', description: 'Student customer role' },
   ];
 

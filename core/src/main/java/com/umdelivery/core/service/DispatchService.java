@@ -6,26 +6,28 @@ import com.umdelivery.core.store.*;
 import com.umdelivery.core.ds.MyLinkedList;
 
 /**
- * Service for dispatching orders to riders.
- * Coordinates between OrderStore, RiderStore, and CampusGraph.
+ * Service for dispatching orders to drivers.
+ * Coordinates between OrderStore, DriverStore, and CampusGraph.
  */
 public class DispatchService {
     private final OrderStore orderStore;
-    private final RiderStore riderStore;
+    private final DriverStore driverStore;
     private final CampusGraph graph;
     private final DijkstraShortestPath dijkstra;
+    private final RouteOptimizer routeOptimizer;
 
-    public DispatchService(OrderStore orderStore, RiderStore riderStore, CampusGraph graph) {
+    public DispatchService(OrderStore orderStore, DriverStore driverStore, CampusGraph graph) {
         this.orderStore = orderStore;
-        this.riderStore = riderStore;
+        this.driverStore = driverStore;
         this.graph = graph;
         this.dijkstra = new DijkstraShortestPath();
+        this.routeOptimizer = new RouteOptimizer(graph);
     }
 
     /**
-     * Assign an order to a rider.
+     * Assign an order to a driver.
      */
-    public PathResult assignOrder(String orderId, String riderId) {
+    public PathResult assignOrder(String orderId, String driverId) {
         // Validate order
         DeliveryOrder order = orderStore.getOrderById(orderId);
         if (order == null) {
@@ -37,20 +39,27 @@ public class DispatchService {
             return null;
         }
 
-        // Validate rider
-        Rider rider = riderStore.getRiderById(riderId);
-        if (rider == null) {
-            System.out.println("Error: Rider " + riderId + " not found.");
+        // Validate driver
+        Driver driver = driverStore.getDriverById(driverId);
+        if (driver == null) {
+            System.out.println("Error: Driver " + driverId + " not found.");
             return null;
         }
-        if (rider.getStatus() != RiderStatus.AVAILABLE) {
-            System.out.println("Error: Rider " + riderId + " is not available (current: " + rider.getStatus() + ")");
+        if (driver.getStatus() != DriverStatus.AVAILABLE) {
+            System.out.println("Error: Driver " + driverId + " is not available (current: " + driver.getStatus() + ")");
             return null;
         }
 
-        // Compute shortest path: rider location -> pickup -> delivery
+        // Compute shortest path: driver location -> pickup -> delivery
+        String driverLoc = driver.getCurrentLocationNode();
+        if (driverLoc == null) {
+            // Fallback or error if location node is unknown
+            System.out.println("Error: Driver " + driverId + " location unknown.");
+            return null;
+        }
+
         MyLinkedList<String> waypoints = new MyLinkedList<>();
-        waypoints.addLast(rider.getCurrentLocation());
+        waypoints.addLast(driverLoc);
         waypoints.addLast(order.getPickupLocation());
         waypoints.addLast(order.getDeliveryLocation());
 
@@ -63,13 +72,13 @@ public class DispatchService {
 
         // Update order status
         order.setStatus(OrderStatus.ASSIGNED);
-        order.setAssignedRiderId(riderId);
+        order.setAssignedRiderId(driverId);
 
-        // Update rider status
-        rider.setStatus(RiderStatus.DELIVERING);
+        // Update driver status
+        driver.setStatus(DriverStatus.DELIVERING);
 
         System.out.println("\n=== Order Assigned Successfully ===");
-        System.out.println("Order: " + orderId + " assigned to Rider: " + riderId);
+        System.out.println("Order: " + orderId + " assigned to Driver: " + driverId);
         System.out.println("Route: " + pathResult);
 
         return pathResult;
@@ -89,13 +98,13 @@ public class DispatchService {
             return false;
         }
 
-        String riderId = order.getAssignedRiderId();
-        if (riderId != null) {
-            Rider rider = riderStore.getRiderById(riderId);
-            if (rider != null) {
-                // Update rider location to delivery location
-                rider.setCurrentLocation(order.getDeliveryLocation());
-                rider.setStatus(RiderStatus.AVAILABLE);
+        String driverId = order.getAssignedRiderId();
+        if (driverId != null) {
+            Driver driver = driverStore.getDriverById(driverId);
+            if (driver != null) {
+                // Update driver location to delivery location
+                driver.setCurrentLocationNode(order.getDeliveryLocation());
+                driver.setStatus(DriverStatus.AVAILABLE);
             }
         }
 
@@ -122,12 +131,12 @@ public class DispatchService {
             return false;
         }
 
-        // If order was assigned, free up the rider
-        String riderId = order.getAssignedRiderId();
-        if (riderId != null) {
-            Rider rider = riderStore.getRiderById(riderId);
-            if (rider != null) {
-                rider.setStatus(RiderStatus.AVAILABLE);
+        // If order was assigned, free up the driver
+        String driverId = order.getAssignedRiderId();
+        if (driverId != null) {
+            Driver driver = driverStore.getDriverById(driverId);
+            if (driver != null) {
+                driver.setStatus(DriverStatus.AVAILABLE);
             }
             order.setAssignedRiderId(null);
         }
@@ -145,15 +154,52 @@ public class DispatchService {
         return dijkstra.findShortestPath(graph, from, to);
     }
 
+    /**
+     * Find the best AVAILABLE driver for an order based on distance to pickup.
+     * Cost function: Shortest graph path from Driver Location -> Pickup Location.
+     */
+    public Driver findBestDriverForOrder(DeliveryOrder order) {
+        if (order == null)
+            return null;
+
+        MyLinkedList<Driver> availableDrivers = driverStore.getAvailableDrivers();
+        Driver bestDriver = null;
+        int minDistance = Integer.MAX_VALUE;
+
+        for (Driver driver : availableDrivers) {
+            // Find distance from Driver -> Pickup
+            String loc = driver.getCurrentLocationNode();
+            if (loc == null)
+                continue;
+
+            PathResult path = dijkstra.findShortestPath(graph, loc, order.getPickupLocation());
+
+            if (path.isReachable()) {
+                if (path.getTotalDistance() < minDistance) {
+                    minDistance = path.getTotalDistance();
+                    bestDriver = driver;
+                }
+            }
+        }
+        return bestDriver;
+    }
+
     public OrderStore getOrderStore() {
         return orderStore;
     }
 
-    public RiderStore getRiderStore() {
-        return riderStore;
+    public DriverStore getDriverStore() {
+        return driverStore;
     }
 
     public CampusGraph getGraph() {
         return graph;
+    }
+
+    /**
+     * Optimizes route for a driver with multiple orders.
+     */
+    public MyLinkedList<String> optimizeDriverRoute(String driverLoc, MyLinkedList<DeliveryOrder> orders) {
+        return routeOptimizer.optimizeRoute(driverLoc, orders);
     }
 }

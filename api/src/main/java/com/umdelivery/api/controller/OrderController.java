@@ -41,7 +41,7 @@ public class OrderController {
     public ResponseEntity<Map<String, Object>> getAllOrders(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "q", required = false) String q,
-            @RequestParam(value = "riderCode", required = false) String riderCode) {
+            @RequestParam(value = "driverCode", required = false) String driverCode) {
 
         // Fetch raw list from DB (Framework usage allowed)
         List<OrderEntity> allOrders = orderRepository.findAllWithRelations();
@@ -58,9 +58,10 @@ public class OrderController {
                 }
             }
 
-            // Filter by Rider Code
-            if (matches && riderCode != null && !riderCode.isEmpty()) {
-                if (order.getAssignedRider() == null || !order.getAssignedRider().getRiderCode().equals(riderCode)) {
+            // Filter by Driver Code
+            if (matches && driverCode != null && !driverCode.isEmpty()) {
+                if (order.getAssignedDriver() == null
+                        || !order.getAssignedDriver().getDriverCode().equals(driverCode)) {
                     matches = false;
                 }
             }
@@ -164,6 +165,71 @@ public class OrderController {
         return ResponseEntity.ok(orderToMap(order));
     }
 
+    @GetMapping("/{id}/track")
+    public ResponseEntity<Map<String, Object>> trackOrder(@PathVariable("id") UUID id) {
+        OrderEntity order = orderRepository.findById(id).orElse(null);
+        if (order == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        Map<String, Object> track = new LinkedHashMap<>();
+        track.put("orderId", order.getId());
+        track.put("status", order.getStatus());
+        track.put("lastUpdate", order.getUpdatedAt());
+
+        // Pickup Coords
+        if (order.getPickupLocation() != null) {
+            Map<String, Double> pickup = new HashMap<>();
+            pickup.put("lat", order.getPickupLocation().getLatitude());
+            pickup.put("lng", order.getPickupLocation().getLongitude());
+            track.put("pickupCoords", pickup);
+        }
+
+        // Delivery Coords
+        if (order.getDeliveryLocation() != null) {
+            Map<String, Double> delivery = new HashMap<>();
+            delivery.put("lat", order.getDeliveryLocation().getLatitude());
+            delivery.put("lng", order.getDeliveryLocation().getLongitude());
+            track.put("deliveryCoords", delivery);
+        }
+
+        // Driver Location
+        if (order.getAssignedDriver() != null && order.getAssignedDriver().getCurrentLocation() != null) {
+            Map<String, Double> driverLoc = new HashMap<>();
+            driverLoc.put("lat", order.getAssignedDriver().getCurrentLocation().getLatitude());
+            driverLoc.put("lng", order.getAssignedDriver().getCurrentLocation().getLongitude());
+            track.put("driverLocation", driverLoc);
+        }
+
+        // Estimated Arrival (Mock calculation based on distance/speed would go here)
+        // For now, adding 15 mins to updated time if delivering
+        // Estimated Arrival (Mock calculation based on distance/speed would go here)
+        // For now, adding 15 mins to updated time if delivering
+        if ("delivering".equals(order.getStatus())) {
+            track.put("estimatedArrival", OffsetDateTime.now().plusMinutes(15));
+        }
+
+        // Real Route Path
+        try {
+            List<String> pathCodes = persistenceService.getPathForOrder(order);
+            List<Map<String, Double>> routePath = new ArrayList<>();
+            for (String code : pathCodes) {
+                locationRepository.findByCode(code).ifPresent(loc -> {
+                    Map<String, Double> point = new HashMap<>();
+                    point.put("lat", loc.getLatitude());
+                    point.put("lng", loc.getLongitude());
+                    routePath.add(point);
+                });
+            }
+            track.put("routePath", routePath);
+        } catch (Exception e) {
+            // Fallback to empty path if calculation fails
+            track.put("routePath", new ArrayList<>());
+        }
+
+        return ResponseEntity.ok(track);
+    }
+
     @PostMapping
     public ResponseEntity<Map<String, Object>> createOrder(@RequestBody Map<String, Object> request) {
         String orderCode = (String) request.get("orderCode");
@@ -189,12 +255,23 @@ public class OrderController {
         LocationEntity deliveryLocation = locationRepository.findByCode(deliveryCode)
                 .orElseThrow(() -> new IllegalArgumentException("Delivery location not found: " + deliveryCode));
 
+        String description = (String) request.get("description");
+        Boolean requiresCare = (Boolean) request.getOrDefault("requiresCare", false);
+
+        Double offerPrice = null;
+        if (request.get("offerPrice") != null) {
+            offerPrice = Double.valueOf(request.get("offerPrice").toString());
+        }
+
         OrderEntity order = new OrderEntity();
         order.setOrderCode(orderCode);
         order.setStudentName(studentName);
         order.setPickupLocation(pickupLocation);
         order.setDeliveryLocation(deliveryLocation);
         order.setPriority(priority);
+        order.setDescription(description);
+        order.setRequiresCare(requiresCare);
+        order.setOfferPrice(offerPrice);
         order.setStatus("pending");
         order.setCreatedAt(OffsetDateTime.now());
         order.setUpdatedAt(OffsetDateTime.now());
@@ -210,20 +287,20 @@ public class OrderController {
             @PathVariable("id") UUID id,
             @RequestBody Map<String, String> request) {
 
-        String riderIdStr = request.get("riderId");
-        if (riderIdStr == null || riderIdStr.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "riderId is required"));
+        String driverIdStr = request.get("driverId");
+        if (driverIdStr == null || driverIdStr.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "driverId is required"));
         }
 
-        UUID riderId;
+        UUID driverId;
         try {
-            riderId = UUID.fromString(riderIdStr);
+            driverId = UUID.fromString(driverIdStr);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Invalid riderId format"));
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid driverId format"));
         }
 
         try {
-            PathResult pathResult = persistenceService.assignOrder(id, riderId);
+            PathResult pathResult = persistenceService.assignOrder(id, driverId);
 
             OrderEntity order = orderRepository.findById(id).orElse(null);
 
@@ -313,10 +390,10 @@ public class OrderController {
             order.setStatus("delivered");
             order = orderRepository.save(order);
 
-            // Also update rider status back to available
-            if (order.getAssignedRider() != null) {
-                order.getAssignedRider().setStatus("available");
-                // Need to save rider? usually cascade handles it or manual save
+            // Also update driver status back to available
+            if (order.getAssignedDriver() != null) {
+                order.getAssignedDriver().setStatus("available");
+                // Need to save driver? usually cascade handles it or manual save
                 // For now relying on standard JPA cascade if configured or next fetch
             }
             persistenceService.saveOrder(order);
@@ -348,8 +425,8 @@ public class OrderController {
             order.setStatus("failed");
             order = orderRepository.save(order);
 
-            if (order.getAssignedRider() != null) {
-                order.getAssignedRider().setStatus("available");
+            if (order.getAssignedDriver() != null) {
+                order.getAssignedDriver().setStatus("available");
             }
             persistenceService.saveOrder(order);
 
@@ -377,11 +454,11 @@ public class OrderController {
                         "code", "INVALID_STATUS_TRANSITION"));
             }
 
-            if (order.getAssignedRider() != null) {
-                order.getAssignedRider().setStatus("available");
+            if (order.getAssignedDriver() != null) {
+                order.getAssignedDriver().setStatus("available");
             }
 
-            order.setAssignedRider(null);
+            order.setAssignedDriver(null);
             order.setStatus("pending");
             order = orderRepository.save(order);
             persistenceService.saveOrder(order);
@@ -413,6 +490,63 @@ public class OrderController {
                 "order", orderToMap(order)));
     }
 
+    @GetMapping("/available")
+    public ResponseEntity<List<Map<String, Object>>> getAvailableOrders() {
+        List<OrderEntity> allOrders = orderRepository.findAllWithRelations();
+        List<Map<String, Object>> available = new ArrayList<>();
+
+        for (OrderEntity order : allOrders) {
+            if ("pending".equalsIgnoreCase(order.getStatus()) && order.getAssignedDriver() == null) {
+                available.add(orderToMap(order));
+            }
+        }
+        return ResponseEntity.ok(available);
+    }
+
+    @PostMapping("/{id}/accept")
+    public ResponseEntity<Map<String, Object>> acceptOrder(
+            @PathVariable("id") UUID id,
+            @RequestBody Map<String, String> request) {
+
+        String driverIdStr = request.get("driverId");
+        if (driverIdStr == null || driverIdStr.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "driverId is required"));
+        }
+
+        try {
+            // Check if order exists and is available
+            OrderEntity order = orderRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+            if (!"pending".equalsIgnoreCase(order.getStatus()) || order.getAssignedDriver() != null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Order is no longer available"));
+            }
+
+            // Find driver
+            UUID driverUUID = UUID.fromString(driverIdStr);
+            // We need DriverRepository for this. Injecting it directly or using a service
+            // would be better,
+            // but for now let's assume valid ID or fetch via persistenceService if
+            // possible,
+            // OR strictly, we need to add DriverRepository to this controller.
+            // Let's rely on persistenceService.assignOrder which handles logic
+
+            // NOTE: persistenceService.assignOrder does basic assignment logic
+            PathResult pathResult = persistenceService.assignOrder(id, driverUUID);
+
+            // Refetch order to get updated state
+            order = orderRepository.findById(id).orElse(null);
+
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", "Order accepted successfully",
+                    "order", order != null ? orderToMap(order) : new HashMap<>()));
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     private Map<String, Object> orderToMap(OrderEntity entity) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", entity.getId());
@@ -425,9 +559,12 @@ public class OrderController {
                 ? entity.getDeliveryLocation().getCode()
                 : null);
         map.put("priority", entity.getPriority());
+        map.put("description", entity.getDescription());
+        map.put("requiresCare", entity.getRequiresCare());
+        map.put("offerPrice", entity.getOfferPrice()); // Added offerPrice
         map.put("status", entity.getStatus());
-        map.put("assignedRider", entity.getAssignedRider() != null
-                ? entity.getAssignedRider().getRiderCode()
+        map.put("assignedDriver", entity.getAssignedDriver() != null
+                ? entity.getAssignedDriver().getDriverCode()
                 : null);
         map.put("orderTime", entity.getOrderTime());
         map.put("createdAt", entity.getCreatedAt());

@@ -64,7 +64,7 @@ export function TypographySystem() {
       lineHeight: '24px',
       fontWeight: '400',
       weightName: 'Regular',
-      sampleText: 'Your order will be delivered in 30-45 minutes. Track your rider in real-time.',
+      sampleText: 'Your order will be delivered in 30-45 minutes. Track your driver in real-time.',
       useCase: 'Main body text, descriptions',
     },
     {

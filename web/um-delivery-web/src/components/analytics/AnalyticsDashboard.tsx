@@ -26,8 +26,8 @@ interface AnalyticsData {
         totalDelivered: number;
         successRate: number;
         avgDeliveryTime: number;
-        totalRiders: number;
-        activeRiders: number;
+        totalDrivers: number;
+        activeDrivers: number;
     };
     trends: {
         orders: number; // % change from previous period
@@ -73,8 +73,8 @@ function generateMockAnalytics(): AnalyticsData {
             totalDelivered,
             successRate: (totalDelivered / totalOrders) * 100,
             avgDeliveryTime: 18,
-            totalRiders: 15,
-            activeRiders: 8,
+            totalDrivers: 15,
+            activeDrivers: 8,
         },
         trends: {
             orders: 12.5,
@@ -297,9 +297,9 @@ export function AnalyticsDashboard() {
                         </div>
                     </div>
                     <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                        {data.summary.activeRiders}/{data.summary.totalRiders}
+                        {data.summary.activeDrivers}/{data.summary.totalDrivers}
                     </div>
-                    <div className="text-sm text-slate-500 dark:text-slate-400">Active Riders</div>
+                    <div className="text-sm text-slate-500 dark:text-slate-400">Active Drivers</div>
                 </div>
             </div>
 

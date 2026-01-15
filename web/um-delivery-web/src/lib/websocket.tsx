@@ -225,8 +225,8 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 interface OrderUpdate {
     orderId: string;
     status?: string;
-    riderId?: string;
-    riderLocation?: { lat: number; lng: number };
+    driverId?: string; // Renamed from riderId
+    driverLocation?: { lat: number; lng: number }; // Renamed from riderLocation
 }
 
 export function useRealtimeOrders(options: {
@@ -257,35 +257,35 @@ export function useRealtimeOrders(options: {
 }
 
 // ==========================================
-// useRealtimeRiders Hook
+// useRealtimeDrivers Hook (formerly useRealtimeRiders)
 // ==========================================
 
-interface RiderLocationUpdate {
-    riderId: string;
+interface DriverLocationUpdate {
+    driverId: string;
     location: { lat: number; lng: number };
     heading?: number;
 }
 
-export function useRealtimeRiders(options: {
-    onLocationUpdate?: (update: RiderLocationUpdate) => void;
-    onStatusChange?: (riderId: string, status: string) => void;
+export function useRealtimeDrivers(options: {
+    onLocationUpdate?: (update: DriverLocationUpdate) => void;
+    onStatusChange?: (driverId: string, status: string) => void;
     enabled?: boolean;
 } = {}) {
     const { onLocationUpdate, onStatusChange, enabled = true } = options;
 
     const handleMessage = useCallback((type: string, data: any) => {
         switch (type) {
-            case 'rider:location':
+            case 'driver:location': // Renamed from rider:location
                 onLocationUpdate?.(data);
                 break;
-            case 'rider:status':
-                onStatusChange?.(data.riderId, data.status);
+            case 'driver:status': // Renamed from rider:status
+                onStatusChange?.(data.driverId, data.status);
                 break;
         }
     }, [onLocationUpdate, onStatusChange]);
 
     const { isConnected } = useWebSocket({
-        channels: ['riders'],
+        channels: ['drivers'], // Renamed from riders
         onMessage: handleMessage,
         enabled,
     });

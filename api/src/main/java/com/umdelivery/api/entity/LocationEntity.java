@@ -24,6 +24,12 @@ public class LocationEntity {
     @Column
     private String type = "general";
 
+    @Column
+    private Double latitude;
+
+    @Column
+    private Double longitude;
+
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
 
@@ -63,6 +69,22 @@ public class LocationEntity {
 
     public void setType(String type) {
         this.type = type;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
     }
 
     public OffsetDateTime getCreatedAt() {

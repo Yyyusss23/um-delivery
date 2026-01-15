@@ -37,13 +37,13 @@ export function StatusBadgeShowcase() {
     {
       status: 'ready' as StatusType,
       color: '#10B981',
-      description: 'Order is ready for pickup by rider',
+      description: 'Order is ready for pickup by driver',
       usage: 'When food is packaged and ready',
     },
     {
       status: 'in-transit' as StatusType,
       color: '#06B6D4',
-      description: 'Rider is delivering the order',
+      description: 'Driver is delivering the order',
       usage: 'During delivery to customer',
     },
     {

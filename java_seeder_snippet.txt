@@ -1,0 +1,14 @@
+// ==========================================
+// AUTO-GENERATED LOCATIONS (Nominatim)
+// ==========================================
+
+            createLocation(locs, locationRepository, "fac_kejuruteraan", "Fakulti Kejuruteraan", "academic", 3.1190994, 101.6556465);
+            createLocation(locs, locationRepository, "fac_sains", "Fakulti Sains", "academic", 3.1290831, 101.6509503);
+            createLocation(locs, locationRepository, "fac_sastera_dan_sains_sos", "Fakulti Sastera dan Sains Sosial", "academic", 3.1206271, 101.6507876);
+            createLocation(locs, locationRepository, "fac_undang_undang", "Fakulti Undang-Undang", "academic", 3.1180238, 101.6612325);
+            createLocation(locs, locationRepository, "fac_perubatan", "Fakulti Perubatan", "academic", 3.1151913, 101.6528649);
+            createLocation(locs, locationRepository, "fac_pergigian", "Fakulti Pergigian", "academic", 3.1111587, 101.6530385);
+            createLocation(locs, locationRepository, "fac_alam_bina", "Fakulti Alam Bina", "academic", 3.1162085, 101.6558587);
+            createLocation(locs, locationRepository, "fac_pendidikan", "Fakulti Pendidikan", "academic", 3.1201602, 101.6524882);
+            createLocation(locs, locationRepository, "fac_seni_kreatif", "Fakulti Seni Kreatif", "academic", 3.1211432, 101.6570026);
+            createLocation(locs, locationRepository, "ctr_sukan", "Pusat Sukan", "facility", 3.1301621, 101.6593175);

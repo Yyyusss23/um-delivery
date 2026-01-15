@@ -30,7 +30,7 @@ const STATUS_COLOR_MAP: Record<OrderStatus, { bg: string; icon: string; line: st
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
     [OrderStatus.PENDING]: 'Order Created',
-    [OrderStatus.ASSIGNED]: 'Assigned to Rider',
+    [OrderStatus.ASSIGNED]: 'Assigned to Driver',
     [OrderStatus.PICKED_UP]: 'Picked Up',
     [OrderStatus.DELIVERING]: 'Delivering',
     [OrderStatus.DELIVERED]: 'Delivered',

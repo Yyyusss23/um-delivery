@@ -171,20 +171,20 @@ export default function OrderDetailPage() {
                         )}
                     </div>
 
-                    {/* Rider Info */}
-                    {order.assignedRider && (
+                    {/* Driver Info */}
+                    {order.assignedDriver && (
                         <div className="bg-white rounded-card border border-slate-200 p-5">
-                            <h2 className="font-semibold text-slate-900 mb-4">Assigned Rider</h2>
+                            <h2 className="font-semibold text-slate-900 mb-4">Assigned Driver</h2>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
                                     <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                                         <span className="text-lg font-semibold text-blue-600">
-                                            {order.assignedRider.charAt(0)}
+                                            {order.assignedDriver.charAt(0)}
                                         </span>
                                     </div>
                                     <div>
-                                        <div className="font-medium text-slate-900">{order.assignedRider}</div>
-                                        <div className="text-sm text-slate-500">{order.assignedRiderCode}</div>
+                                        <div className="font-medium text-slate-900">{order.assignedDriver}</div>
+                                        <div className="text-sm text-slate-500">{order.assignedDriverCode}</div>
                                     </div>
                                 </div>
                                 <Button variant="outline" size="sm" className="gap-2">
@@ -220,7 +220,7 @@ export default function OrderDetailPage() {
                                     variant="outline"
                                     onClick={() => setShowReassignDialog(true)}
                                 >
-                                    Reassign Rider
+                                    Reassign Driver
                                 </Button>
                             )}
                             {canCancel && (
@@ -240,7 +240,7 @@ export default function OrderDetailPage() {
             <ConfirmDialog
                 isOpen={showCancelDialog}
                 title="Cancel Order"
-                message={`Cancel order ${order.orderCode}? ${order.assignedRider ? `Rider ${order.assignedRider} will be notified.` : ''} This action cannot be undone.`}
+                message={`Cancel order ${order.orderCode}? ${order.assignedDriver ? `Driver ${order.assignedDriver} will be notified.` : ''} This action cannot be undone.`}
                 confirmText={isActioning ? 'Cancelling...' : 'Cancel Order'}
                 variant="danger"
                 onConfirm={handleCancel}
@@ -250,8 +250,8 @@ export default function OrderDetailPage() {
             {/* Reassign Dialog - placeholder */}
             <ConfirmDialog
                 isOpen={showReassignDialog}
-                title="Reassign Rider"
-                message={`Reassign order ${order.orderCode} from ${order.assignedRider}? The current rider will be notified.`}
+                title="Reassign Driver"
+                message={`Reassign order ${order.orderCode} from ${order.assignedDriver}? The current driver will be notified.`}
                 confirmText="Go to Dispatch"
                 onConfirm={() => {
                     router.push('/dispatch');

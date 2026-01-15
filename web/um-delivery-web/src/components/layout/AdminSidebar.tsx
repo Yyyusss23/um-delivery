@@ -13,7 +13,12 @@ import { cn } from '@/lib/utils';
 const navItems = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { href: '/orders', icon: ShoppingBag, label: 'Orders' },
-    { href: '/riders', icon: Truck, label: 'Riders' },
+    {
+        label: 'Drivers', // Renamed from Riders
+        href: '/drivers', // Updated path
+        icon: Truck,
+        pattern: /^\/drivers/, // Update pattern
+    },
     { href: '/dispatch', icon: Navigation, label: 'Dispatch' },
     { href: '/map', icon: Map, label: 'Map' },
     { href: '/components', icon: Palette, label: 'Components' },
@@ -22,9 +27,34 @@ const navItems = [
 export function AdminSidebar() {
     const pathname = usePathname();
     const { user, logout } = useAuth();
+    const [stats, setStats] = useState<{
+        drivers: { pending: number };
+        orders: { urgentPending: number };
+    } | null>(null);
+
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+
+    // Fetch stats for badges
+    useEffect(() => {
+        const fetchStats = async () => {
+            try {
+                // We use the dashboard details endpoint which returns the summary stats
+                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}/stats`);
+                if (response.ok) {
+                    const data = await response.json();
+                    setStats(data);
+                }
+            } catch (e) {
+                // silent fail
+            }
+        };
+
+        fetchStats();
+        const interval = setInterval(fetchStats, 30000); // Poll every 30s
+        return () => clearInterval(interval);
+    }, []);
 
     // Detect mobile
     useEffect(() => {
@@ -43,6 +73,17 @@ export function AdminSidebar() {
     useEffect(() => {
         setMobileOpen(false);
     }, [pathname]);
+
+    const getBadge = (label: string) => {
+        if (!stats) return null;
+        if (label === 'Drivers' && stats.drivers?.pending > 0) {
+            return stats.drivers.pending;
+        }
+        if (label === 'Dispatch' && stats.orders?.urgentPending > 0) {
+            return stats.orders.urgentPending;
+        }
+        return null; // No badge for Orders main tab, usually Dispatch has the urgent ones or separate
+    };
 
     const sidebarContent = (
         <>
@@ -82,19 +123,34 @@ export function AdminSidebar() {
                     {navItems.map((item) => {
                         const isActive = pathname === item.href ||
                             (item.href !== '/dashboard' && pathname.startsWith(item.href));
+                        const badgeCount = getBadge(item.label);
+
                         return (
                             <li key={item.href}>
                                 <Link
                                     href={item.href}
                                     className={cn(
-                                        'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all',
+                                        'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all relative',
                                         isActive
                                             ? 'bg-indigo-50 text-indigo-700 font-medium'
                                             : 'text-slate-600 hover:bg-slate-100'
                                     )}
                                 >
                                     <item.icon className={cn('h-5 w-5', isActive ? 'text-indigo-600' : 'text-slate-400')} />
-                                    {(!collapsed || mobileOpen) && <span>{item.label}</span>}
+                                    {(!collapsed || mobileOpen) && (
+                                        <div className="flex-1 flex items-center justify-between">
+                                            <span>{item.label}</span>
+                                            {badgeCount && (
+                                                <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                                                    {badgeCount}
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+                                    {/* Collapsed Badge (dot) */}
+                                    {collapsed && !mobileOpen && badgeCount && (
+                                        <div className="absolute top-2 right-2 w-2.5 h-2.5 bg-red-500 rounded-full border border-white" />
+                                    )}
                                 </Link>
                             </li>
                         );

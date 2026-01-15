@@ -2,7 +2,7 @@ import { TrackingHeader } from './TrackingHeader';
 import { TrackingMapView } from './TrackingMapView';
 import { OrderStatusTimeline } from './OrderStatusTimeline';
 import { DeliveryInfoCard } from './DeliveryInfoCard';
-import { RiderInfoCard } from './RiderInfoCard';
+import { DriverInfoCard } from './DriverInfoCard';
 import { DeliveryAddress } from './DeliveryAddress';
 
 export function StudentTrackingScreen() {
@@ -24,8 +24,8 @@ export function StudentTrackingScreen() {
           {/* Delivery Info Card */}
           <DeliveryInfoCard />
 
-          {/* Rider Info Card */}
-          <RiderInfoCard />
+          {/* Driver Info Card */}
+          <DriverInfoCard />
 
           {/* Delivery Address */}
           <DeliveryAddress />

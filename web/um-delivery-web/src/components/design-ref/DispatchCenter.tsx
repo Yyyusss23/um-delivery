@@ -6,28 +6,28 @@ interface Order {
   studentName: string;
   restaurant: string;
   status: StatusType;
-  rider: string | null;
+  driver: string | null;
   time: string;
 }
 
 export function DispatchCenter() {
   const liveStats = [
     { label: 'Total Orders', value: '142', icon: Package, color: 'bg-blue-100 text-blue-600' },
-    { label: 'Active Riders', value: '23', icon: Users, color: 'bg-green-100 text-green-600' },
+    { label: 'Active Drivers', value: '23', icon: Users, color: 'bg-green-100 text-green-600' },
     { label: 'Avg Delivery Time', value: '18m', icon: Clock, color: 'bg-purple-100 text-purple-600' },
   ];
 
   const orders: Order[] = [
-    { id: '#UM-2024-0156', studentName: 'Ahmad Rahman', restaurant: 'Nasi Lemak Corner', status: 'in-transit', rider: 'Rider #12', time: '15m' },
-    { id: '#UM-2024-0157', studentName: 'Sarah Lee', restaurant: 'Western Grill', status: 'preparing', rider: 'Rider #08', time: '8m' },
-    { id: '#UM-2024-0158', studentName: 'Kumar Raj', restaurant: 'Roti Canai Express', status: 'pending', rider: null, time: '2m' },
-    { id: '#UM-2024-0159', studentName: 'Lisa Tan', restaurant: 'Burger Station', status: 'confirmed', rider: null, time: '5m' },
-    { id: '#UM-2024-0160', studentName: 'David Wong', restaurant: 'Thai Kitchen', status: 'ready', rider: null, time: '12m' },
-    { id: '#UM-2024-0161', studentName: 'Fatima Ali', restaurant: 'Pizza Palace', status: 'in-transit', rider: 'Rider #15', time: '20m' },
-    { id: '#UM-2024-0162', studentName: 'John Lim', restaurant: 'Chinese Wok', status: 'preparing', rider: 'Rider #04', time: '10m' },
-    { id: '#UM-2024-0163', studentName: 'Maya Singh', restaurant: 'Sushi Bar', status: 'confirmed', rider: null, time: '3m' },
-    { id: '#UM-2024-0164', studentName: 'Chen Wei', restaurant: 'Noodle House', status: 'ready', rider: null, time: '7m' },
-    { id: '#UM-2024-0165', studentName: 'Aisha Ibrahim', restaurant: 'Salad Stop', status: 'pending', rider: null, time: '1m' },
+    { id: '#UM-2024-0156', studentName: 'Ahmad Rahman', restaurant: 'Nasi Lemak Corner', status: 'in-transit', driver: 'Driver #12', time: '15m' },
+    { id: '#UM-2024-0157', studentName: 'Sarah Lee', restaurant: 'Western Grill', status: 'preparing', driver: 'Driver #08', time: '8m' },
+    { id: '#UM-2024-0158', studentName: 'Kumar Raj', restaurant: 'Roti Canai Express', status: 'pending', driver: null, time: '2m' },
+    { id: '#UM-2024-0159', studentName: 'Lisa Tan', restaurant: 'Burger Station', status: 'confirmed', driver: null, time: '5m' },
+    { id: '#UM-2024-0160', studentName: 'David Wong', restaurant: 'Thai Kitchen', status: 'ready', driver: null, time: '12m' },
+    { id: '#UM-2024-0161', studentName: 'Fatima Ali', restaurant: 'Pizza Palace', status: 'in-transit', driver: 'Driver #15', time: '20m' },
+    { id: '#UM-2024-0162', studentName: 'John Lim', restaurant: 'Chinese Wok', status: 'preparing', driver: 'Driver #04', time: '10m' },
+    { id: '#UM-2024-0163', studentName: 'Maya Singh', restaurant: 'Sushi Bar', status: 'confirmed', driver: null, time: '3m' },
+    { id: '#UM-2024-0164', studentName: 'Chen Wei', restaurant: 'Noodle House', status: 'ready', driver: null, time: '7m' },
+    { id: '#UM-2024-0165', studentName: 'Aisha Ibrahim', restaurant: 'Salad Stop', status: 'pending', driver: null, time: '1m' },
   ];
 
   return (
@@ -35,7 +35,7 @@ export function DispatchCenter() {
       {/* Title */}
       <div>
         <h1 className="text-2xl font-bold text-gray-900 mb-1">Dispatch Center</h1>
-        <p className="text-sm text-gray-600">Real-time order management and rider assignment</p>
+        <p className="text-sm text-gray-600">Real-time order management and driver assignment</p>
       </div>
 
       {/* Live Stats Row */}
@@ -78,7 +78,7 @@ export function DispatchCenter() {
                   Status
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                  Assigned Rider
+                  Assigned Driver
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Time
@@ -104,8 +104,8 @@ export function DispatchCenter() {
                     <StatusBadge status={order.status} size="sm" />
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    {order.rider ? (
-                      <span className="text-sm font-medium text-gray-900">{order.rider}</span>
+                    {order.driver ? (
+                      <span className="text-sm font-medium text-gray-900">{order.driver}</span>
                     ) : (
                       <button className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded transition-colors">
                         Assign

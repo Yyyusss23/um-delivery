@@ -18,11 +18,12 @@ export default function HomePage() {
           case 'admin':
             router.replace('/dashboard');
             break;
-          case 'rider':
-            router.replace('/rider/dashboard');
+          case 'driver':
+            router.replace('/driver/dashboard');
             break;
           case 'student':
-            router.replace('/student/orders');
+          case 'sender':
+            router.replace('/sender/orders');
             break;
           default:
             router.replace('/login');

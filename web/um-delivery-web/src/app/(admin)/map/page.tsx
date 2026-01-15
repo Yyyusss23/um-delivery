@@ -1,13 +1,20 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { apiClient } from '@/lib/api';
 import { Location, LocationType } from '@/lib/types';
 import { usePolling } from '@/lib/hooks';
-import { Search, MapPin, Filter } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { MapPin } from 'lucide-react';
 import { LoadingState, ErrorState } from '@/components/states/UIStates';
-import { CampusMap } from '@/components/map/CampusMap';
+import { LocationSearch } from '@/components/locations/LocationSearch';
+import { UM_CAMPUS_CENTER } from '@/lib/mapConfig';
+
+// Dynamic import for Leaflet (No SSR)
+const LeafletMap = dynamic(
+    () => import('@/components/map/LeafletMap'),
+    { ssr: false }
+);
 
 const typeColors: Record<LocationType, string> = {
     food: 'bg-orange-500',
@@ -46,13 +53,13 @@ export default function AdminMapPage() {
     // Convert locations to map format
     const mapLocations = useMemo(() => {
         return filteredLocations
-            .filter(loc => loc.coordinates)
+            .filter(loc => (loc.coordinates?.lat && loc.coordinates?.lng) || (loc.lat && loc.lng))
             .map(loc => ({
                 code: loc.code,
                 name: loc.name,
                 type: loc.type,
-                lat: loc.coordinates!.lat,
-                lng: loc.coordinates!.lng,
+                lat: loc.coordinates?.lat || loc.lat || 0,
+                lng: loc.coordinates?.lng || loc.lng || 0,
             }));
     }, [filteredLocations]);
 
@@ -70,14 +77,14 @@ export default function AdminMapPage() {
                 {/* Sidebar */}
                 <div className="glass-card rounded-2xl p-6">
                     {/* Search */}
-                    <div className="relative mb-4">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                        <input
-                            type="text"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search locations..."
-                            className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 text-sm focus:border-indigo-500 focus:outline-none"
+                    <div className="mb-6">
+                        <h3 className="text-sm font-semibold text-slate-900 mb-2">Find Location</h3>
+                        <LocationSearch
+                            locations={locations || []}
+                            onSelect={(loc) => {
+                                setSelectedLocation(loc);
+                                setSearch(loc.name);
+                            }}
                         />
                     </div>
 
@@ -142,9 +149,19 @@ export default function AdminMapPage() {
 
                 {/* Map Area */}
                 <div className="lg:col-span-2 glass-card rounded-2xl p-6">
-                    <CampusMap
+                    <LeafletMap
                         locations={mapLocations}
-                        selectedLocation={selectedLocation?.code}
+                        // Note: If we had riders/orders data here we would pass them.
+                        // Currently AdminMapPage mainly shows locations.
+                        // We will need to enhance this page or create a "Dispatch Map" 
+                        // that includes riders if the user wants live tracking here.
+                        // But strictly for replacement:
+                        // center={selectedLocation?.coordinates} // Old
+                        center={selectedLocation ? {
+                            lat: selectedLocation.coordinates?.lat || selectedLocation.lat || UM_CAMPUS_CENTER.lat,
+                            lng: selectedLocation.coordinates?.lng || selectedLocation.lng || UM_CAMPUS_CENTER.lng,
+                        } : UM_CAMPUS_CENTER}
+                        zoom={selectedLocation ? 18 : 16}
                         onLocationSelect={(code) => {
                             const loc = locations?.find(l => l.code === code);
                             if (loc) setSelectedLocation(loc);
@@ -173,4 +190,3 @@ export default function AdminMapPage() {
         </div>
     );
 }
-

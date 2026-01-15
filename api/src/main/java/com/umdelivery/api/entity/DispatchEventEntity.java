@@ -20,8 +20,8 @@ public class DispatchEventEntity {
     private OrderEntity order;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "rider_id", nullable = false)
-    private RiderEntity rider;
+    @JoinColumn(name = "driver_id", nullable = false)
+    private DriverEntity driver;
 
     @Column(name = "event_type", nullable = false)
     private String eventType;
@@ -57,12 +57,12 @@ public class DispatchEventEntity {
         this.order = order;
     }
 
-    public RiderEntity getRider() {
-        return rider;
+    public DriverEntity getDriver() {
+        return driver;
     }
 
-    public void setRider(RiderEntity rider) {
-        this.rider = rider;
+    public void setDriver(DriverEntity driver) {
+        this.driver = driver;
     }
 
     public String getEventType() {

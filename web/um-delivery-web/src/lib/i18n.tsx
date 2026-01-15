@@ -28,7 +28,7 @@ export interface Translations {
     // Navigation
     nav_dashboard: string;
     nav_orders: string;
-    nav_riders: string;
+    nav_drivers: string;
     nav_dispatch: string;
     nav_map: string;
     nav_settings: string;
@@ -39,7 +39,7 @@ export interface Translations {
     auth_logout: string;
     auth_select_role: string;
     auth_admin: string;
-    auth_rider: string;
+    auth_driver: string;
     auth_student: string;
 
     // Orders
@@ -66,14 +66,14 @@ export interface Translations {
     dispatch_assigned_success: string;
     dispatch_no_pending: string;
 
-    // Rider
-    rider_available: string;
-    rider_delivering: string;
-    rider_offline: string;
-    rider_current_order: string;
-    rider_no_active: string;
-    rider_mark_picked_up: string;
-    rider_mark_delivered: string;
+    // Driver
+    driver_available: string;
+    driver_delivering: string;
+    driver_offline: string;
+    driver_current_order: string;
+    driver_no_active: string;
+    driver_mark_picked_up: string;
+    driver_mark_delivered: string;
 
     // Time
     time_now: string;
@@ -110,7 +110,7 @@ const translations: Record<Locale, Translations> = {
         // Navigation
         nav_dashboard: 'Dashboard',
         nav_orders: 'Orders',
-        nav_riders: 'Riders',
+        nav_drivers: 'Drivers',
         nav_dispatch: 'Dispatch',
         nav_map: 'Map',
         nav_settings: 'Settings',
@@ -121,7 +121,7 @@ const translations: Record<Locale, Translations> = {
         auth_logout: 'Logout',
         auth_select_role: 'Select your role',
         auth_admin: 'Admin',
-        auth_rider: 'Rider',
+        auth_driver: 'Driver',
         auth_student: 'Student',
 
         // Orders
@@ -148,14 +148,14 @@ const translations: Record<Locale, Translations> = {
         dispatch_assigned_success: 'Order assigned successfully',
         dispatch_no_pending: 'No pending orders',
 
-        // Rider
-        rider_available: 'Available',
-        rider_delivering: 'Delivering',
-        rider_offline: 'Offline',
-        rider_current_order: 'Current Order',
-        rider_no_active: 'No active delivery',
-        rider_mark_picked_up: 'Mark as Picked Up',
-        rider_mark_delivered: 'Mark as Delivered',
+        // Driver
+        driver_available: 'Available',
+        driver_delivering: 'Delivering',
+        driver_offline: 'Offline',
+        driver_current_order: 'Current Order',
+        driver_no_active: 'No active delivery',
+        driver_mark_picked_up: 'Mark as Picked Up',
+        driver_mark_delivered: 'Mark as Delivered',
 
         // Time
         time_now: 'Just now',
@@ -187,7 +187,7 @@ const translations: Record<Locale, Translations> = {
         // Navigation
         nav_dashboard: 'Papan Pemuka',
         nav_orders: 'Pesanan',
-        nav_riders: 'Penghantar',
+        nav_drivers: 'Penghantar',
         nav_dispatch: 'Penghantaran',
         nav_map: 'Peta',
         nav_settings: 'Tetapan',
@@ -198,7 +198,7 @@ const translations: Record<Locale, Translations> = {
         auth_logout: 'Log Keluar',
         auth_select_role: 'Pilih peranan anda',
         auth_admin: 'Pentadbir',
-        auth_rider: 'Penghantar',
+        auth_driver: 'Penghantar',
         auth_student: 'Pelajar',
 
         // Orders
@@ -225,14 +225,14 @@ const translations: Record<Locale, Translations> = {
         dispatch_assigned_success: 'Pesanan berjaya ditugaskan',
         dispatch_no_pending: 'Tiada pesanan menunggu',
 
-        // Rider
-        rider_available: 'Tersedia',
-        rider_delivering: 'Menghantar',
-        rider_offline: 'Luar Talian',
-        rider_current_order: 'Pesanan Semasa',
-        rider_no_active: 'Tiada penghantaran aktif',
-        rider_mark_picked_up: 'Tanda Sudah Diambil',
-        rider_mark_delivered: 'Tanda Sudah Dihantar',
+        // Driver
+        driver_available: 'Tersedia',
+        driver_delivering: 'Menghantar',
+        driver_offline: 'Luar Talian',
+        driver_current_order: 'Pesanan Semasa',
+        driver_no_active: 'Tiada penghantaran aktif',
+        driver_mark_picked_up: 'Tanda Sudah Diambil',
+        driver_mark_delivered: 'Tanda Sudah Dihantar',
 
         // Time
         time_now: 'Sekarang',

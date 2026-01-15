@@ -13,6 +13,12 @@ import java.util.*;
 @RequestMapping("/auth")
 public class AuthController {
 
+    private final com.umdelivery.api.repository.DriverRepository driverRepository;
+
+    public AuthController(com.umdelivery.api.repository.DriverRepository driverRepository) {
+        this.driverRepository = driverRepository;
+    }
+
     // Demo users for development
     private static final Map<String, Map<String, Object>> DEMO_USERS = new HashMap<>();
     private static final Map<String, Map<String, Object>> TOKENS = new HashMap<>();
@@ -32,7 +38,7 @@ public class AuthController {
         rider.put("id", "usr_rider");
         rider.put("email", "rider@um.edu.my");
         rider.put("name", "Ali Rahman");
-        rider.put("role", "rider");
+        rider.put("role", "rider"); // legacy role name
         rider.put("riderId", "rdr_ali");
         rider.put("password", "rider123");
         DEMO_USERS.put("rider@um.edu.my", rider);
@@ -46,28 +52,91 @@ public class AuthController {
         student.put("studentId", "stu_alice");
         student.put("password", "student123");
         DEMO_USERS.put("student@um.edu.my", student);
+
+        // Requested Super User
+        Map<String, Object> osman = new HashMap<>();
+        osman.put("id", "usr_osman");
+        osman.put("email", "osmanaminshareef40@gmail.com");
+        osman.put("name", "Osman Shareef");
+        osman.put("role", "admin");
+        osman.put("password", "q8p3Z*Pa");
+        DEMO_USERS.put("osmanaminshareef40@gmail.com", osman);
     }
 
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> request) {
         String email = request.get("email");
+        String driverCode = request.get("code"); // 'code' from frontend
         String password = request.get("password");
 
-        if (email == null || password == null) {
+        if ((email == null && driverCode == null) || password == null) {
             Map<String, Object> error = new HashMap<>();
-            error.put("error", "Email and password are required");
+            error.put("error", "Email/Code and password are required");
             error.put("code", "VALIDATION_ERROR");
             return ResponseEntity.badRequest().body(error);
         }
 
-        Map<String, Object> user = DEMO_USERS.get(email);
-        if (user == null || !user.get("password").equals(password)) {
-            Map<String, Object> error = new HashMap<>();
-            error.put("error", "Invalid credentials");
-            error.put("code", "AUTH_FAILED");
-            return ResponseEntity.status(401).body(error);
+        // 1. Try Demo Users first (for backward compatibility/admin)
+        // Also check if driverCode is actually an email for a demo user
+        String lookupKey = email;
+        if (lookupKey == null && driverCode != null && driverCode.contains("@")) {
+            lookupKey = driverCode;
         }
 
+        if (lookupKey != null && DEMO_USERS.containsKey(lookupKey)) {
+            Map<String, Object> user = DEMO_USERS.get(lookupKey);
+            if (user.get("password").equals(password)) {
+                return generateTokenResponse(user);
+            }
+        }
+
+        // 2. Try Database Providers
+
+        // Driver Login (by Code OR Email)
+        if (driverCode != null) {
+            com.umdelivery.api.entity.DriverEntity driver = driverRepository.findByDriverCode(driverCode).orElse(null);
+
+            // Fallback: If code lookup failed, try email lookup (in case frontend sent
+            // email as
+            // 'code')
+            if (driver == null && driverCode.contains("@")) {
+                driver = driverRepository.findByEmail(driverCode).orElse(null);
+            }
+
+            if (driver != null) {
+                // Check password (plain text match as per simplistic impl)
+                if (driver.getPassword() != null && driver.getPassword().equals(password)) {
+                    // Check account status
+                    if ("pending".equalsIgnoreCase(driver.getAccountStatus())) {
+                        return ResponseEntity.status(401)
+                                .body(Map.of("error", "Account pending approval", "code", "AUTH_PENDING"));
+                    }
+                    if ("rejected".equalsIgnoreCase(driver.getAccountStatus())
+                            || "banned".equalsIgnoreCase(driver.getAccountStatus())) {
+                        return ResponseEntity.status(401)
+                                .body(Map.of("error", "Account suspended", "code", "AUTH_SUSPENDED"));
+                    }
+
+                    Map<String, Object> userMap = new HashMap<>();
+                    userMap.put("id", driver.getId().toString());
+                    userMap.put("name", driver.getName());
+                    userMap.put("email", driver.getEmail());
+                    userMap.put("role", "driver");
+                    userMap.put("driverId", driver.getDriverCode()); // Frontend expects driverId
+
+                    return generateTokenResponse(userMap);
+                }
+            }
+        }
+
+        // Default Failure
+        Map<String, Object> error = new HashMap<>();
+        error.put("error", "Invalid credentials");
+        error.put("code", "AUTH_FAILED");
+        return ResponseEntity.status(401).body(error);
+    }
+
+    private ResponseEntity<Map<String, Object>> generateTokenResponse(Map<String, Object> user) {
         String token = UUID.randomUUID().toString();
         TOKENS.put(token, user);
 
@@ -77,8 +146,11 @@ public class AuthController {
         userResponse.put("name", user.get("name"));
         userResponse.put("role", user.get("role"));
 
+        if (user.containsKey("driverId")) {
+            userResponse.put("driverId", user.get("driverId"));
+        }
         if (user.containsKey("riderId")) {
-            userResponse.put("riderId", user.get("riderId"));
+            userResponse.put("driverId", user.get("riderId")); // map riderId to driverId
         }
         if (user.containsKey("studentId")) {
             userResponse.put("studentId", user.get("studentId"));

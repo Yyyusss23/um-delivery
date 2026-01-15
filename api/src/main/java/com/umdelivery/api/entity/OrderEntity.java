@@ -36,8 +36,17 @@ public class OrderEntity {
     private String status = "pending";
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assigned_rider_id")
-    private RiderEntity assignedRider;
+    @JoinColumn(name = "assigned_driver_id")
+    private DriverEntity assignedDriver;
+
+    @Column(name = "description")
+    private String description;
+
+    @Column(name = "requires_care")
+    private Boolean requiresCare = false;
+
+    @Column(name = "offer_price")
+    private Double offerPrice;
 
     @Column(name = "order_time")
     private Long orderTime;
@@ -119,12 +128,12 @@ public class OrderEntity {
         this.status = status;
     }
 
-    public RiderEntity getAssignedRider() {
-        return assignedRider;
+    public DriverEntity getAssignedDriver() {
+        return assignedDriver;
     }
 
-    public void setAssignedRider(RiderEntity assignedRider) {
-        this.assignedRider = assignedRider;
+    public void setAssignedDriver(DriverEntity assignedDriver) {
+        this.assignedDriver = assignedDriver;
     }
 
     public Long getOrderTime() {
@@ -149,5 +158,29 @@ public class OrderEntity {
 
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public Boolean getRequiresCare() {
+        return requiresCare;
+    }
+
+    public void setRequiresCare(Boolean requiresCare) {
+        this.requiresCare = requiresCare;
+    }
+
+    public Double getOfferPrice() {
+        return offerPrice;
+    }
+
+    public void setOfferPrice(Double offerPrice) {
+        this.offerPrice = offerPrice;
     }
 }

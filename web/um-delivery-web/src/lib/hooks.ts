@@ -22,6 +22,7 @@ interface UsePollingResult<T> {
     isOffline: boolean;
     refetch: () => Promise<void>;
     lastUpdated: Date | null;
+    mutate: (data: T | null) => void;
 }
 
 export function usePolling<T>({
@@ -39,10 +40,16 @@ export function usePolling<T>({
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
     const retryCountRef = useRef(0);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
+    const fetcherRef = useRef(fetcher);
+
+    // Update fetcher ref when it changes
+    useEffect(() => {
+        fetcherRef.current = fetcher;
+    }, [fetcher]);
 
     const fetchData = useCallback(async () => {
         try {
-            const result = await fetcher();
+            const result = await fetcherRef.current();
             retryCountRef.current = 0;
             setIsOffline(false);
             setData(result);
@@ -71,7 +78,7 @@ export function usePolling<T>({
         } finally {
             setIsLoading(false);
         }
-    }, [fetcher, onError, retryCount, retryDelay]);
+    }, [onError, retryCount, retryDelay]); // Removed fetcher from deps
 
     const refetch = useCallback(async () => {
         setIsLoading(true);
@@ -84,7 +91,8 @@ export function usePolling<T>({
         if (enabled) {
             fetchData();
         }
-    }, [enabled, fetchData]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [enabled]); // Removed fetchData to prevent loop on mount if fetchData changes (though it shouldn't now)
 
     // Polling interval
     useEffect(() => {
@@ -110,7 +118,7 @@ export function usePolling<T>({
         return () => window.removeEventListener('focus', handleFocus);
     }, [enabled, fetchData]);
 
-    return { data, error, isLoading, isOffline, refetch, lastUpdated };
+    return { data, error, isLoading, isOffline, refetch, lastUpdated, mutate: setData };
 }
 
 // ==========================================

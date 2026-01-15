@@ -96,7 +96,7 @@ export default function AdminLayout({
         <RoleGuard allowedRoles={['admin']}>
             <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
                 <AdminSidebar />
-                <main className="ml-64 p-8">
+                <main className="md:ml-64 p-4 md:p-8 pt-16 md:pt-8 transition-all duration-300">
                     {children}
                 </main>
 

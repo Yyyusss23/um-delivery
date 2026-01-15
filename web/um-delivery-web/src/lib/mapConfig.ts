@@ -47,18 +47,18 @@ export const locationTypeColors: Record<string, string> = {
 // createMarkerIcon removed to avoid 'google is not defined' errors during SSR or early load
 // Icons are strictly defined within components after isLoaded check
 
-// Campus location coordinates (mock - replace with real coordinates)
+// Campus location coordinates (Real UM Campus Coordinates)
 export const campusLocations: Record<string, { lat: number; lng: number; type: string }> = {
-    'Main Gate': { lat: 3.1195, lng: 101.6545, type: 'facility' },
-    'Library': { lat: 3.1210, lng: 101.6555, type: 'academic' },
-    'Cafeteria': { lat: 3.1220, lng: 101.6540, type: 'food' },
-    'Main Cafeteria': { lat: 3.1220, lng: 101.6540, type: 'food' },
-    'Hostel A': { lat: 3.1235, lng: 101.6560, type: 'residential' },
-    'Hostel B': { lat: 3.1240, lng: 101.6575, type: 'residential' },
-    'Engineering Block': { lat: 3.1200, lng: 101.6580, type: 'academic' },
-    'Faculty of Science': { lat: 3.1215, lng: 101.6590, type: 'academic' },
-    'Sports Complex': { lat: 3.1180, lng: 101.6565, type: 'facility' },
-    'Student Center': { lat: 3.1205, lng: 101.6550, type: 'facility' },
+    'Main Gate': { lat: 3.1197, lng: 101.6547, type: 'facility' }, // KL Gate
+    'Library': { lat: 3.1212, lng: 101.6557, type: 'academic' }, // Main Lib
+    'Cafeteria': { lat: 3.1203, lng: 101.6593, type: 'food' }, // KK5 Cafe approx
+    'Main Cafeteria': { lat: 3.1231, lng: 101.6551, type: 'food' }, // He & She (KK11)
+    'Hostel A': { lat: 3.1195, lng: 101.6535, type: 'residential' }, // KK1
+    'Hostel B': { lat: 3.1175, lng: 101.6570, type: 'residential' }, // KK2
+    'Engineering Block': { lat: 3.1189, lng: 101.6565, type: 'academic' },
+    'Faculty of Science': { lat: 3.1225, lng: 101.6590, type: 'academic' },
+    'Sports Complex': { lat: 3.1250, lng: 101.6550, type: 'facility' },
+    'Student Center': { lat: 3.1200, lng: 101.6557, type: 'facility' }, // DTC
     'Administration Building': { lat: 3.1190, lng: 101.6560, type: 'facility' },
 };
 

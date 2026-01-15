@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import { StatusBadge, PriorityBadge, InfoChip, OverflowChip, ChipType } from '@/components/ui/Badges';
 import { OrderCard } from '@/components/orders/OrderCard';
-import { RiderCard } from '@/components/riders/RiderCard';
+import { DriverCard } from '@/components/drivers/DriverCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { DensityToggle, FreshnessIndicator, SyncIndicator } from '@/components/ui/Controls';
 import { Skeleton, EmptyState, ErrorState, ConfirmDialog } from '@/components/states/UIStates';
 import { toast } from '@/lib/hooks';
-import { OrderStatus, Order, Rider } from '@/lib/types';
+import { OrderStatus, Order, Driver } from '@/lib/types';
 import { Package, Users } from 'lucide-react';
 
 // Mock data for demonstration
@@ -24,19 +24,18 @@ const MOCK_ORDER: Order = {
     deliveryLocationCode: 'HA',
     status: OrderStatus.PENDING,
     priority: 1,
-    orderTime: new Date(Date.now() - 15 * 60 * 1000).toISOString(), // 15 min ago
+    orderTime: '2024-01-15T10:30:00Z', // Static date for consistency
 };
 
-const MOCK_RIDER: Rider = {
+const MOCK_DRIVER: Driver = {
     id: '1',
-    riderCode: 'RD-001',
+    driverCode: 'DR-001',
     name: 'Ali Rahman',
-    phone: '+60123456789',
     status: 'available',
     currentLocation: 'Library',
     currentLocationCode: 'LIB',
     todayDeliveries: 5,
-    rating: 4.8,
+    accountStatus: 'active',
 };
 
 export default function ComponentShowcasePage() {
@@ -142,7 +141,7 @@ export default function ComponentShowcasePage() {
                 <div className="grid md:grid-cols-2 gap-4">
                     <OrderCard order={MOCK_ORDER} density={density} />
                     <OrderCard
-                        order={{ ...MOCK_ORDER, status: OrderStatus.ASSIGNED, assignedRider: 'Ali' }}
+                        order={{ ...MOCK_ORDER, status: OrderStatus.ASSIGNED, assignedDriver: 'Ali' }}
                         density={density}
                         selected
                     />
@@ -157,17 +156,17 @@ export default function ComponentShowcasePage() {
                 </div>
             </section>
 
-            {/* Rider Cards */}
+            {/* Driver Cards */}
             <section className="space-y-4">
-                <h2 className="text-xl font-semibold text-slate-800 border-b pb-2">Rider Cards</h2>
+                <h2 className="text-xl font-semibold text-slate-800 border-b pb-2">Driver Cards</h2>
                 <div className="grid md:grid-cols-3 gap-4">
-                    <RiderCard rider={MOCK_RIDER} />
-                    <RiderCard
-                        rider={{ ...MOCK_RIDER, status: 'delivering', activeOrderId: 'ord-1' }}
+                    <DriverCard driver={MOCK_DRIVER} />
+                    <DriverCard
+                        driver={{ ...MOCK_DRIVER, status: 'delivering', activeOrderId: 'ord-1' }}
                         selected
                     />
-                    <RiderCard
-                        rider={{ ...MOCK_RIDER, status: 'offline' }}
+                    <DriverCard
+                        driver={{ ...MOCK_DRIVER, status: 'offline' }}
                     />
                 </div>
             </section>
@@ -306,7 +305,7 @@ export default function ComponentShowcasePage() {
                 <ConfirmDialog
                     isOpen={confirmOpen}
                     title="Cancel Order?"
-                    message="This will cancel order ORD-XK7Q. Rider Ali will be notified."
+                    message="This will cancel order ORD-XK7Q. Driver Ali will be notified."
                     confirmText="Cancel Order"
                     variant="danger"
                     onConfirm={() => {

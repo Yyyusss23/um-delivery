@@ -1,0 +1,100 @@
+[
+  {
+    "originalQuery": "Perpustakaan Utama Universiti Malaya",
+    "name": "Perpustakaan Utama",
+    "lat": 3.120396,
+    "lng": 101.6540877,
+    "nominatimName": "Perpustakaan Utama, Lengkuk Cendakia, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Tuanku Bahiyah",
+    "name": "Kolej Kediaman Tuanku Bahiyah",
+    "lat": 3.1176489,
+    "lng": 101.6572068,
+    "nominatimName": "Kolej Kediaman Tuanku Bahiyah (KK2), Lingkungan Budi, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman ASTAR",
+    "name": "Kolej Kediaman ASTAR",
+    "lat": 3.1174404,
+    "lng": 101.6595893,
+    "nominatimName": "Kolej Kediaman Pertama (KK1), Lingkungan Budi, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Bestari",
+    "name": "Kolej Kediaman Bestari",
+    "lat": 3.1250854,
+    "lng": 101.6496595,
+    "nominatimName": "Kolej Kediaman Bestari (KK4), Susur Akrab, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Dayasari",
+    "name": "Kolej Kediaman Dayasari",
+    "lat": 3.1276801,
+    "lng": 101.6583894,
+    "nominatimName": "Kolej Kediaman Dayasari (KK5), Lingkaran Wawasan, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Ibnu Sina",
+    "name": "Kolej Kediaman Ibnu Sina",
+    "lat": 3.1151004,
+    "lng": 101.6550569,
+    "nominatimName": "Kolej Kediaman Ibnu Sina (KK6), Persiaran Gagasan, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Za'ba",
+    "name": "Kolej Kediaman Za'ba",
+    "lat": 3.1262206,
+    "lng": 101.6506369,
+    "nominatimName": "Kolej Kediaman Za'ba (KK7), Susur Akrab, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Kinabalu",
+    "name": "Kolej Kediaman Kinabalu",
+    "lat": 3.1298888,
+    "lng": 101.649261,
+    "nominatimName": "Kolej Kediaman Kinabalu (KK8), Lingkaran Wawasan, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Tun Syed Zahiruddin",
+    "name": "Kolej Kediaman Tun Syed Zahiruddin",
+    "lat": 3.1212029,
+    "lng": 101.6454647,
+    "nominatimName": "Kolej Kediaman Tun Syed Zahiruddin (KK9), Jalan Dato Abu Bakar 16/1, Seksyen 16, Kuala Lumpur, Petaling, Selangor, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Tun Ahmad Zaidi",
+    "name": "Kolej Kediaman Tun Ahmad Zaidi",
+    "lat": 3.1310792,
+    "lng": 101.6502899,
+    "nominatimName": "Kolej Kediaman Tun Ahmad Zaidi (KK10), Lingkaran Wawasan, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Kolej Kediaman Ungku Aziz",
+    "name": "Kolej Kediaman Ungku Aziz",
+    "lat": 3.1295155,
+    "lng": 101.6607918,
+    "nominatimName": "Kolej Kediaman Raja Ungku Aziz (KK11), Lingkaran Wawasan, Bangsar, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "University of Malaya Examination Hall",
+    "name": "Examination Hall",
+    "lat": 3.1151944,
+    "lng": 101.658798,
+    "nominatimName": "Bangunan Peperiksaan, Lorong Motosikal Lebuhraya Persekutuan, Pantai Dalam, Kuala Lumpur, 50603, Malaysia"
+  },
+  {
+    "originalQuery": "Masjid Ar-Rahman University of Malaya",
+    "name": "Masjid Ar-Rahman",
+    "lat": 3.1179226,
+    "lng": 101.6627744,
+    "nominatimName": "Masjid Ar-Rahman, Jalan Pantai Baharu, Kuala Lumpur, 59200, Malaysia"
+  },
+  {
+    "originalQuery": "Pusat Sukan Universiti Malaya",
+    "name": "Pusat Sukan",
+    "lat": 3.1301621,
+    "lng": 101.6593175,
+    "nominatimName": "Pusat Sukan Universiti Malaya, Lingkaran Wawasan, Bangsar, Kuala Lumpur, 59100, Malaysia"
+  }
+]

@@ -147,12 +147,13 @@ public class LocationController {
     }
 
     private Map<String, Object> locationToMap(LocationEntity entity) {
-        Map<String, Object> map = new LinkedHashMap<>(); // Use LinkedHashMap for order if desired, standard collection
-                                                         // key
+        Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", entity.getId());
         map.put("code", entity.getCode());
         map.put("name", entity.getName());
         map.put("type", entity.getType());
+        map.put("lat", entity.getLatitude()); // Added
+        map.put("lng", entity.getLongitude()); // Added
         map.put("createdAt", entity.getCreatedAt());
         return map;
     }

@@ -19,19 +19,23 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
 
     List<OrderEntity> findByStatusOrderByPriorityAscOrderTimeAsc(String status);
 
-    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedRider")
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver")
     List<OrderEntity> findAllWithRelations();
 
-    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedRider WHERE o.status = :status")
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver WHERE o.status = :status")
     List<OrderEntity> findByStatusWithRelations(@Param("status") String status);
 
-    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedRider WHERE LOWER(o.studentName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(o.orderCode) LIKE LOWER(CONCAT('%', :query, '%'))")
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver WHERE LOWER(o.studentName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(o.orderCode) LIKE LOWER(CONCAT('%', :query, '%'))")
     List<OrderEntity> searchByQuery(@Param("query") String query);
 
-    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedRider r WHERE r.riderCode = :riderCode")
-    List<OrderEntity> findByRiderCodeWithRelations(@Param("riderCode") String riderCode);
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver d WHERE d.driverCode = :driverCode")
+    List<OrderEntity> findByDriverCodeWithRelations(@Param("driverCode") String driverCode);
 
     long countByStatus(String status);
 
     long countByPriorityAndStatus(Integer priority, String status);
+
+    long countByAssignedDriverAndStatus(com.umdelivery.api.entity.DriverEntity assignedDriver, String status);
+
+    List<OrderEntity> findByAssignedDriver(com.umdelivery.api.entity.DriverEntity assignedDriver);
 }

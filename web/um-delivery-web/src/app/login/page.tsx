@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { UserRole } from '@/lib/types';
 import { toast } from '@/lib/hooks';
 
-type RoleTab = 'admin' | 'rider' | 'student';
+type RoleTab = 'admin' | 'driver' | 'student';
 
 const roleConfig: Record<RoleTab, {
     icon: typeof User;
@@ -24,19 +24,19 @@ const roleConfig: Record<RoleTab, {
         passwordLabel: 'Password',
         redirect: '/',
     },
-    rider: {
+    driver: {
         icon: Truck,
-        label: 'Rider',
-        emailPlaceholder: 'RD-001',
-        passwordLabel: 'PIN',
-        redirect: '/rider/dashboard',
+        label: 'Driver',
+        emailPlaceholder: 'DR-001 or driver@example.com',
+        passwordLabel: 'PIN / Password',
+        redirect: '/driver/dashboard',
     },
     student: {
         icon: GraduationCap,
-        label: 'Student',
-        emailPlaceholder: 'student@siswa.um.edu.my',
+        label: 'Sender',
+        emailPlaceholder: 'sender@siswa.um.edu.my',
         passwordLabel: 'Password',
-        redirect: '/student/orders',
+        redirect: '/sender/orders',
     },
 };
 
@@ -52,17 +52,22 @@ export default function LoginPage() {
         e.preventDefault();
         setError('');
 
-        const success = await login(activeRole as UserRole, {
-            email: activeRole !== 'rider' ? email : undefined,
-            code: activeRole === 'rider' ? email : undefined,
-            password,
-        });
+        try {
+            const success = await login(activeRole as UserRole, {
+                email: activeRole !== 'driver' ? email.trim() : undefined,
+                code: activeRole === 'driver' ? email.trim() : undefined,
+                password: password,
+            });
 
-        if (success) {
-            toast.success(`Welcome back!`);
-            router.push(roleConfig[activeRole].redirect);
-        } else {
-            setError('Invalid credentials. Please try again.');
+            if (success) {
+                toast.success(`Welcome back!`);
+                router.push(roleConfig[activeRole].redirect);
+            } else {
+                setError('Invalid credentials. Please try again.');
+            }
+        } catch (err: any) {
+            console.error(err);
+            setError(err.message || 'Login failed. Please try again.');
         }
     };
 
@@ -96,8 +101,8 @@ export default function LoginPage() {
                                         setError('');
                                     }}
                                     className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition ${activeRole === role
-                                            ? 'bg-white text-indigo-700 shadow-sm'
-                                            : 'text-slate-500 hover:text-slate-700'
+                                        ? 'bg-white text-indigo-700 shadow-sm'
+                                        : 'text-slate-500 hover:text-slate-700'
                                         }`}
                                 >
                                     <Icon className="h-4 w-4" />
@@ -111,12 +116,12 @@ export default function LoginPage() {
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                {activeRole === 'rider' ? 'Rider Code' : 'Email'}
+                                {activeRole === 'driver' ? 'Email or Driver ID' : 'Email'}
                             </label>
                             <div className="relative">
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                                 <input
-                                    type={activeRole === 'rider' ? 'text' : 'email'}
+                                    type={activeRole === 'driver' ? 'text' : 'email'}
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     placeholder={config.emailPlaceholder}
@@ -164,6 +169,21 @@ export default function LoginPage() {
                             <strong>Demo Mode:</strong> Any credentials will work. Select a role and click Sign In.
                         </p>
                     </div>
+
+                    {/* Driver Registration Link */}
+                    {activeRole === 'driver' && (
+                        <div className="mt-4 text-center">
+                            <p className="text-sm text-slate-600">
+                                New driver?{' '}
+                                <span
+                                    onClick={() => router.push('/driver/apply')}
+                                    className="text-indigo-600 font-semibold cursor-pointer hover:underline"
+                                >
+                                    Become a Driver
+                                </span>
+                            </p>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

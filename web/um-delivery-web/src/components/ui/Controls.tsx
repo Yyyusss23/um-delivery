@@ -22,21 +22,21 @@ const MODES: { value: DensityMode; icon: React.ComponentType<{ className?: strin
 
 export function DensityToggle({ mode, onChange, className }: DensityToggleProps) {
     return (
-        <div className={cn('inline-flex items-center bg-slate-100 rounded-lg p-1', className)}>
+        <div className={cn('flex items-center bg-slate-100 rounded-md p-0.5', className)}>
             {MODES.map((m) => (
                 <button
                     key={m.value}
                     onClick={() => onChange(m.value)}
                     className={cn(
-                        'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
+                        'p-1.5 rounded-sm transition-all',
                         mode === m.value
-                            ? 'bg-white text-slate-900 shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-white text-indigo-600 shadow-sm'
+                            : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200/50'
                     )}
                     title={m.label}
                 >
                     <m.icon className="h-4 w-4" />
-                    <span className="hidden lg:inline">{m.label}</span>
+                    <span className="sr-only">{m.label}</span>
                 </button>
             ))}
         </div>

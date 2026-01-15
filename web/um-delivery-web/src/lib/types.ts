@@ -26,14 +26,17 @@ export interface Order {
     deliveryLocationCode: string;
     status: OrderStatus;
     priority: Priority;
-    assignedRider?: string;
-    assignedRiderCode?: string;
+    assignedDriver?: string;
+    assignedDriverCode?: string;
     orderTime: string;
     assignedTime?: string;
     pickedUpTime?: string;
     deliveredTime?: string;
     estimatedDelivery?: string;
     notes?: string;
+    description?: string;
+    requiresCare?: boolean;
+    offerPrice?: number;
 }
 
 export interface OrderTimeline {
@@ -56,31 +59,42 @@ export interface OrderDetail extends Order {
 export interface OrderTrack {
     orderId: string;
     status: OrderStatus;
-    riderLocation?: { lat: number; lng: number };
+    driverLocation?: { lat: number; lng: number };
     pickupCoords: { lat: number; lng: number };
     deliveryCoords: { lat: number; lng: number };
     estimatedArrival?: string;
+    routePath?: Array<{ lat: number; lng: number }>;
+    description?: string;
+    requiresCare?: boolean;
+    priority?: number;
     lastUpdate: string;
 }
 
 // ==========================================
-// Rider Types
+// Driver Types (formerly Rider)
 // ==========================================
 
-export type RiderStatus = 'available' | 'delivering' | 'offline';
+export type DriverStatus = 'available' | 'delivering' | 'offline';
 
-export interface Rider {
+export interface Driver {
     id: string;
-    riderCode: string;
+    driverCode: string;
     name: string;
+    plateNumber?: string;
+    vehicleType?: string; // New
+    maxCapacity?: number; // New
+    currentLoad?: number; // New
+    email?: string;
     phone?: string;
-    status: RiderStatus;
+    status: DriverStatus;
     currentLocation?: string;
     currentLocationCode?: string;
     currentCoords?: { lat: number; lng: number };
     activeOrderId?: string;
     todayDeliveries: number;
     rating?: number;
+    accountStatus: 'pending' | 'active' | 'rejected' | 'banned';
+    pendingUpdate?: Record<string, any>;
 }
 
 // ==========================================
@@ -94,6 +108,8 @@ export interface Location {
     name: string;
     type: LocationType;
     coordinates?: { lat: number; lng: number };
+    lat?: number;
+    lng?: number;
     isActive: boolean;
 }
 
@@ -101,14 +117,14 @@ export interface Location {
 // User & Auth Types
 // ==========================================
 
-export type UserRole = 'admin' | 'rider' | 'student';
+export type UserRole = 'admin' | 'driver' | 'student';
 
 export interface User {
     id: string;
     email?: string;
     name: string;
     role: UserRole;
-    riderId?: string; // For rider role
+    driverId?: string; // For driver role
     studentId?: string; // For student role
 }
 
@@ -138,7 +154,7 @@ export interface StatsResponse {
         delivered: number;
         cancelled: number;
     };
-    riders: {
+    drivers: {
         total: number;
         available: number;
         delivering: number;
@@ -157,8 +173,8 @@ export interface OrdersResponse {
     pageSize: number;
 }
 
-export interface RidersResponse {
-    riders: Rider[];
+export interface DriversResponse {
+    drivers: Driver[];
     count: number;
 }
 
@@ -173,6 +189,8 @@ export interface AssignResponse {
     route: {
         path: string[];
         totalDistance: number;
+        estimatedMinutes: number;
+        coordinates: { lat: number; lng: number }[];
     };
 }
 
@@ -212,10 +230,10 @@ export const ACTION_PERMISSIONS: Record<OrderAction, {
 }> = {
     create: { roles: ['admin', 'student'], statuses: [] },
     assign: { roles: ['admin'], statuses: [OrderStatus.PENDING] },
-    pick_up: { roles: ['rider'], statuses: [OrderStatus.ASSIGNED], ownOnly: true },
-    start_delivery: { roles: ['rider'], statuses: [OrderStatus.PICKED_UP], ownOnly: true },
-    complete: { roles: ['rider'], statuses: [OrderStatus.DELIVERING], ownOnly: true },
-    fail: { roles: ['admin', 'rider'], statuses: [OrderStatus.DELIVERING], ownOnly: true },
+    pick_up: { roles: ['driver'], statuses: [OrderStatus.ASSIGNED], ownOnly: true },
+    start_delivery: { roles: ['driver'], statuses: [OrderStatus.PICKED_UP], ownOnly: true },
+    complete: { roles: ['driver'], statuses: [OrderStatus.DELIVERING], ownOnly: true },
+    fail: { roles: ['admin', 'driver'], statuses: [OrderStatus.DELIVERING], ownOnly: true },
     cancel: { roles: ['admin', 'student'], statuses: [OrderStatus.PENDING, OrderStatus.ASSIGNED], ownOnly: true },
     reassign: { roles: ['admin'], statuses: [OrderStatus.ASSIGNED] },
 };

@@ -171,7 +171,7 @@ export function OrderCard({
                 </span>
             </div>
 
-            {/* Footer - timestamp and rider - hide in ultra-compact */}
+            {/* Footer - timestamp and driver - hide in ultra-compact */}
             {density !== 'ultra-compact' && (
                 <div className={cn(
                     'flex items-center justify-between text-slate-500',
@@ -188,11 +188,11 @@ export function OrderCard({
                         <span>{formatRelativeTime(order.orderTime)}</span>
                     )}
 
-                    {/* Rider info */}
-                    {order.assignedRider && (
+                    {/* Driver info */}
+                    {order.assignedDriver && (
                         <div className="flex items-center gap-1">
                             <User className="h-3 w-3" />
-                            <span>Rider: {order.assignedRider}</span>
+                            <span>Driver: {order.assignedDriver}</span>
                         </div>
                     )}
 
