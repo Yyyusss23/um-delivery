@@ -201,11 +201,28 @@ public class PersistenceService {
      * Assign order using core logic, then persist results.
      */
     @Transactional
-    public PathResult assignOrder(UUID orderId, UUID driverId) {
+    public PathResult assignOrder(UUID orderId, Object driverIdentifier) {
         OrderEntity orderEntity = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
-        DriverEntity driverEntity = driverRepository.findById(driverId)
-                .orElseThrow(() -> new IllegalArgumentException("Driver not found: " + driverId));
+
+        DriverEntity driverEntity;
+        if (driverIdentifier instanceof java.util.UUID) {
+            driverEntity = driverRepository.findById((java.util.UUID) driverIdentifier)
+                    .orElseThrow(() -> new IllegalArgumentException("Driver not found"));
+        } else {
+            String idStr = driverIdentifier.toString();
+            try {
+                // Try to parse as UUID first
+                java.util.UUID id = java.util.UUID.fromString(idStr);
+                driverEntity = driverRepository.findById(id)
+                        .orElseGet(() -> driverRepository.findByDriverCode(idStr)
+                                .orElseThrow(() -> new IllegalArgumentException("Driver not found")));
+            } catch (IllegalArgumentException e) {
+                // Not a UUID, look up by driver code
+                driverEntity = driverRepository.findByDriverCode(idStr)
+                        .orElseThrow(() -> new IllegalArgumentException("Driver not found with code: " + idStr));
+            }
+        }
 
         if (!"active".equalsIgnoreCase(driverEntity.getAccountStatus())) {
             throw new IllegalStateException("Driver account is not active: " + driverEntity.getAccountStatus());

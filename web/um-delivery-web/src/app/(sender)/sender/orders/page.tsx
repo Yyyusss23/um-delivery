@@ -2,12 +2,21 @@
 
 import Link from 'next/link';
 import { apiClient } from '@/lib/api';
-import { Order, OrderStatus } from '@/lib/types';
+import { Order, OrderStatus, Bid } from '@/lib/types';
 import { usePolling, toast } from '@/lib/hooks';
-import { Package, MapPin, Clock, ArrowRight, Plus, X } from 'lucide-react';
+import { Package, MapPin, Clock, ArrowRight, Plus, X, Gavel, Loader2, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, EmptyState, ConfirmDialog } from '@/components/states/UIStates';
 import { useState } from 'react';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 
 const statusStyles: Record<string, string> = {
     pending: 'bg-amber-100 text-amber-700',
@@ -21,6 +30,12 @@ const statusStyles: Record<string, string> = {
 export default function SenderOrdersPage() {
     const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
+
+    // Bidding State
+    const [viewBidsOrderId, setViewBidsOrderId] = useState<string | null>(null);
+    const [bids, setBids] = useState<Bid[]>([]);
+    const [loadingBids, setLoadingBids] = useState(false);
+    const [acceptingBidId, setAcceptingBidId] = useState<string | null>(null);
 
     const { data: ordersData, error, isLoading, refetch } = usePolling({
         fetcher: () => apiClient.getSenderOrders(),
@@ -41,6 +56,34 @@ export default function SenderOrdersPage() {
         } finally {
             setCancelling(false);
             setCancelOrderId(null);
+        }
+    };
+
+    const handleViewBids = async (orderId: string) => {
+        setViewBidsOrderId(orderId);
+        setLoadingBids(true);
+        try {
+            const data = await apiClient.getBids(orderId);
+            setBids(data);
+        } catch (err) {
+            toast.error('Failed to load bids');
+            setBids([]);
+        } finally {
+            setLoadingBids(false);
+        }
+    };
+
+    const handleAcceptBid = async (bid: Bid) => {
+        setAcceptingBidId(bid.id);
+        try {
+            await apiClient.acceptBid(bid.id);
+            toast.success('Bid accepted! Driver assigned.');
+            setViewBidsOrderId(null);
+            refetch(); // Refresh orders to show updated status
+        } catch (err) {
+            toast.error('Failed to accept bid');
+        } finally {
+            setAcceptingBidId(null);
         }
     };
 
@@ -73,7 +116,7 @@ export default function SenderOrdersPage() {
                                 </span>
                                 <div className="flex items-center gap-1 text-xs text-slate-400">
                                     <Clock className="h-3.5 w-3.5" />
-                                    {new Date(order.orderTime).toLocaleString()}
+                                    {order.updatedAt ? new Date(order.updatedAt).toLocaleString() : (order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Recently')}
                                 </div>
                             </div>
 
@@ -128,6 +171,17 @@ export default function SenderOrdersPage() {
                                     )}
                                 </div>
                                 <div className="flex gap-2">
+                                    {order.status === 'pending' && (
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() => handleViewBids(order.id)}
+                                            className="text-indigo-600 bg-indigo-50 border-indigo-200 hover:bg-indigo-100"
+                                        >
+                                            <Gavel className="h-4 w-4 mr-1" />
+                                            View Bids
+                                        </Button>
+                                    )}
                                     {['pending', 'assigned'].includes(order.status) && (
                                         <Button
                                             variant="outline"
@@ -175,6 +229,63 @@ export default function SenderOrdersPage() {
                 onConfirm={handleCancel}
                 onCancel={() => setCancelOrderId(null)}
             />
+
+            <Dialog open={!!viewBidsOrderId} onOpenChange={(open) => !open && setViewBidsOrderId(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Bids for Order</DialogTitle>
+                        <DialogDescription>
+                            Review bids from drivers. Accepting a bid will assign the driver.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {loadingBids ? (
+                        <div className="flex justify-center py-8">
+                            <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+                        </div>
+                    ) : bids.length === 0 ? (
+                        <div className="text-center py-8 text-slate-500">
+                            <Gavel className="h-10 w-10 mx-auto mb-2 text-slate-300" />
+                            <p>No bids placed yet.</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-3 mt-4">
+                            {bids.map((bid) => (
+                                <div key={bid.id} className="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:bg-slate-50">
+                                    <div className="flex items-center gap-3">
+                                        <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center">
+                                            <User className="h-5 w-5 text-slate-500" />
+                                        </div>
+                                        <div>
+                                            <p className="font-medium text-slate-900">{bid.driverName}</p>
+                                            <p className="text-xs text-slate-500">{new Date(bid.createdAt).toLocaleTimeString()}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <span className="font-bold text-lg text-green-600">${bid.amount.toFixed(2)}</span>
+                                        {bid.status === 'PENDING' ? (
+                                            <Button
+                                                size="sm"
+                                                onClick={() => handleAcceptBid(bid)}
+                                                disabled={!!acceptingBidId}
+                                                className="bg-indigo-600 hover:bg-indigo-700"
+                                            >
+                                                {acceptingBidId === bid.id ? (
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                ) : 'Accept'}
+                                            </Button>
+                                        ) : (
+                                            <Badge variant={bid.status === 'ACCEPTED' ? 'default' : 'secondary'}>
+                                                {bid.status}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

@@ -17,7 +17,8 @@ public class DatabaseSeeder {
 
         @Bean
         CommandLineRunner initDatabase(LocationRepository locationRepository, RouteRepository routeRepository,
-                        com.umdelivery.api.repository.OrderRepository orderRepository) {
+                        com.umdelivery.api.repository.OrderRepository orderRepository,
+                        com.umdelivery.api.repository.DriverRepository driverRepository) {
                 return args -> {
                         // Check if DB is empty to avoid duplicates on restart
                         // Check if DB is empty to avoid duplicates on restart
@@ -38,8 +39,24 @@ public class DatabaseSeeder {
                         orderRepository.deleteAll();
                         routeRepository.deleteAll();
                         locationRepository.deleteAll(); // FORCE RESET for this fix
+                        driverRepository.deleteAll();
 
                         System.out.println("Seeding database with DETAILED UM Campus locations...");
+
+                        // Seed a test driver
+                        DriverEntity testDriver = new DriverEntity();
+                        testDriver.setName("Ali Driver");
+                        testDriver.setEmail("ali@driver.com");
+                        testDriver.setPhone("0123456789");
+                        // testDriver.setIdentityNumber("900101-14-1234"); // Removed: Not in Entity
+                        // testDriver.setLicenseNumber("D12345678"); // Removed: Not in Entity
+                        testDriver.setPlateNumber("WWA 1234");
+                        testDriver.setVehicleType("motorcycle");
+                        testDriver.setStatus("active");
+                        testDriver.setAccountStatus("active");
+                        testDriver.setDriverCode("DR-ALI"); // Fixed code we can target
+                        testDriver.setPassword("password"); // In real app, hash this
+                        driverRepository.save(testDriver);
 
                         // Helper map to build routes later
                         Map<String, LocationEntity> locs = new HashMap<>();
@@ -171,19 +188,19 @@ public class DatabaseSeeder {
                         // We connect nearby nodes
 
                         // KK Cluster 1 (Main Campus)
-                        createRoute(routeRepository, locs.get("kk1_admin"), locs.get("arts_main"), 200);
-                        createRoute(routeRepository, locs.get("kk1_admin"), locs.get("law_main"), 300);
+                        createRoute(routeRepository, locs.get("kk1_admin"), locs.get("fac_sastera"), 200);
+                        createRoute(routeRepository, locs.get("kk1_admin"), locs.get("fac_undang_undang"), 300);
 
                         // KK Cluster 2 (East)
                         createRoute(routeRepository, locs.get("kk3_main"), locs.get("kk4_main"), 100);
-                        createRoute(routeRepository, locs.get("kk4_main"), locs.get("eng_tower"), 250);
-                        createRoute(routeRepository, locs.get("kk5_main"), locs.get("eng_tower"), 150);
+                        createRoute(routeRepository, locs.get("kk4_main"), locs.get("fac_kejuruteraan"), 250);
+                        createRoute(routeRepository, locs.get("kk5_main"), locs.get("fac_kejuruteraan"), 150);
 
                         // Academic Core
-                        createRoute(routeRepository, locs.get("main_lib"), locs.get("arts_main"), 250);
-                        createRoute(routeRepository, locs.get("main_lib"), locs.get("biz_main"), 300);
+                        createRoute(routeRepository, locs.get("main_lib"), locs.get("fac_sastera"), 250);
+                        createRoute(routeRepository, locs.get("main_lib"), locs.get("fac_perniagaan"), 300);
                         createRoute(routeRepository, locs.get("main_lib"), locs.get("fsktm_main"), 150);
-                        createRoute(routeRepository, locs.get("fsktm_main"), locs.get("sci_main"), 400);
+                        createRoute(routeRepository, locs.get("fsktm_main"), locs.get("fac_sains"), 400);
 
                         // Connect Cafes to their Blocks
                         locs.forEach((k, v) -> {
@@ -262,12 +279,18 @@ public class DatabaseSeeder {
                 if (from == null || to == null)
                         return;
 
-                // Check duplication simple check (optional, but good practice)
-                // For H2 in-memory seed, just create
+                // Create A -> B
                 RouteEntity route = new RouteEntity();
                 route.setFromLocation(from);
                 route.setToLocation(to);
                 route.setDistanceM(distance);
                 repo.save(route);
+
+                // Create B -> A (Bidirectional)
+                RouteEntity reverse = new RouteEntity();
+                reverse.setFromLocation(to);
+                reverse.setToLocation(from);
+                reverse.setDistanceM(distance);
+                repo.save(reverse);
         }
 }

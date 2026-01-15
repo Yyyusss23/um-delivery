@@ -292,15 +292,11 @@ public class OrderController {
             return ResponseEntity.badRequest().body(Map.of("error", "driverId is required"));
         }
 
-        UUID driverId;
-        try {
-            driverId = UUID.fromString(driverIdStr);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Invalid driverId format"));
-        }
+        // driverId might be a String code or UUID, let service handle it
+        Object driverIdentifier = driverIdStr;
 
         try {
-            PathResult pathResult = persistenceService.assignOrder(id, driverId);
+            PathResult pathResult = persistenceService.assignOrder(id, driverIdentifier);
 
             OrderEntity order = orderRepository.findById(id).orElse(null);
 
@@ -522,17 +518,11 @@ public class OrderController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Order is no longer available"));
             }
 
-            // Find driver
-            UUID driverUUID = UUID.fromString(driverIdStr);
-            // We need DriverRepository for this. Injecting it directly or using a service
-            // would be better,
-            // but for now let's assume valid ID or fetch via persistenceService if
-            // possible,
-            // OR strictly, we need to add DriverRepository to this controller.
-            // Let's rely on persistenceService.assignOrder which handles logic
+            // Find driver - let service handle lookup by ID or Code
+            Object driverIdentifier = driverIdStr;
 
             // NOTE: persistenceService.assignOrder does basic assignment logic
-            PathResult pathResult = persistenceService.assignOrder(id, driverUUID);
+            PathResult pathResult = persistenceService.assignOrder(id, driverIdentifier);
 
             // Refetch order to get updated state
             order = orderRepository.findById(id).orElse(null);

@@ -11,6 +11,7 @@ import {
     AssignResponse,
     ApiError,
     OrderStatus,
+    Bid,
 } from './types';
 
 // ==========================================
@@ -160,9 +161,38 @@ class ApiClient {
     }
 
     async acceptOrder(orderId: string, driverId: string): Promise<{ success: boolean; order: Order }> {
+        console.log(`[API] Accepting order ${orderId} with driverId: ${driverId}`);
         return this.request<{ success: boolean; order: Order }>(`/orders/${orderId}/accept`, {
             method: 'POST',
             body: JSON.stringify({ driverId }),
+        });
+    }
+
+    // ==========================================
+    // Bidding
+    // ==========================================
+
+    async getBids(orderId: string): Promise<Bid[]> {
+        return this.request<Bid[]>(`/bids/order/${orderId}`);
+    }
+
+    async placeBid(orderId: string, driverId: string, amount: number): Promise<Bid> {
+        console.log(`[API] Placing bid for ${orderId} by driver ${driverId} amount ${amount}`);
+        return this.request<Bid>('/bids/place', {
+            method: 'POST',
+            body: JSON.stringify({ orderId, driverId, amount }),
+        });
+    }
+
+    async acceptBid(bidId: string): Promise<Bid> {
+        return this.request<Bid>(`/bids/${bidId}/accept`, {
+            method: 'POST',
+        });
+    }
+
+    async rejectBid(bidId: string): Promise<Bid> {
+        return this.request<Bid>(`/bids/${bidId}/reject`, {
+            method: 'POST',
         });
     }
 

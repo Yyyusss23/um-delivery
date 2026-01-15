@@ -56,10 +56,25 @@ export default function DriverProfilePage() {
 
     const handleSubmitUpdate = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!user?.id) return;
+        if (!user?.id || !driver) return;
         setIsSubmitting(true);
         try {
-            await apiClient.requestDriverUpdate(user.id, formData);
+            // Only send changed fields
+            const updates: Record<string, any> = {};
+            if (formData.name !== driver.name) updates.name = formData.name;
+            if (formData.email !== driver.email) updates.email = formData.email;
+            if (formData.phone !== driver.phone) updates.phone = formData.phone;
+            if (formData.plateNumber !== driver.plateNumber) updates.plateNumber = formData.plateNumber;
+            if (formData.vehicleType !== driver.vehicleType) updates.vehicleType = formData.vehicleType;
+
+            if (Object.keys(updates).length === 0) {
+                showToast('info', 'No changes detected');
+                setIsEditing(false);
+                setIsSubmitting(false);
+                return;
+            }
+
+            await apiClient.requestDriverUpdate(user.id, updates);
             showToast('success', 'Update request submitted for approval');
             setIsEditing(false);
             // Refresh driver data
@@ -151,6 +166,7 @@ export default function DriverProfilePage() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 animate-in zoom-in-95">
                         <h2 className="text-xl font-bold mb-4">Request Profile Update</h2>
+                        <p className="text-sm text-slate-500 mb-4">Modify only the fields you want to change.</p>
                         <form onSubmit={handleSubmitUpdate} className="space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
@@ -158,7 +174,6 @@ export default function DriverProfilePage() {
                                     className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
                                     value={formData.name}
                                     onChange={e => setFormData({ ...formData, name: e.target.value })}
-                                    required
                                 />
                             </div>
                             <div>
@@ -167,7 +182,6 @@ export default function DriverProfilePage() {
                                     className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
                                     value={formData.phone}
                                     onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                                    required
                                 />
                             </div>
                             <div>
@@ -177,7 +191,6 @@ export default function DriverProfilePage() {
                                     className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
                                     value={formData.email}
                                     onChange={e => setFormData({ ...formData, email: e.target.value })}
-                                    required
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -187,7 +200,6 @@ export default function DriverProfilePage() {
                                         className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none uppercase font-mono"
                                         value={formData.plateNumber}
                                         onChange={e => setFormData({ ...formData, plateNumber: e.target.value })}
-                                        required
                                     />
                                 </div>
                                 <div>

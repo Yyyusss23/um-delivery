@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 const navItems = [
     { href: '/driver/dashboard', icon: Home, label: 'Home' },
-    { href: '/driver/marketplace', icon: Package, label: 'Marketplace' },
+    // { href: '/driver/marketplace', icon: Package, label: 'Marketplace' }, // Removed
     { href: '/driver/orders', icon: Package, label: 'Orders' },
     { href: '/driver/profile', icon: User, label: 'Profile' },
 ];

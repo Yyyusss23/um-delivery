@@ -37,6 +37,19 @@ export interface Order {
     description?: string;
     requiresCare?: boolean;
     offerPrice?: number;
+    bids?: Bid[];
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export interface Bid {
+    id: string;
+    orderId: string;
+    driverId: string;
+    driverName: string;
+    amount: number;
+    status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+    createdAt: string;
 }
 
 export interface OrderTimeline {
