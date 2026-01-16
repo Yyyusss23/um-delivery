@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
     LayoutDashboard, ShoppingBag, Truck, Navigation, Map,
-    LogOut, Menu, X, Palette
+    LogOut, Menu, X, Palette, BarChart3
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -21,6 +21,7 @@ const navItems = [
     },
     { href: '/dispatch', icon: Navigation, label: 'Dispatch' },
     { href: '/map', icon: Map, label: 'Map' },
+    { href: '/reports', icon: BarChart3, label: 'Reports' },
     { href: '/components', icon: Palette, label: 'Components' },
 ];
 

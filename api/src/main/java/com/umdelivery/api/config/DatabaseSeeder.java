@@ -11,7 +11,6 @@ import org.springframework.context.annotation.Configuration;
 
 import com.umdelivery.core.ds.MyHashMap;
 import com.umdelivery.core.ds.MyHashMap.Entry;
-import com.umdelivery.core.ds.MyLinkedList;
 
 @Configuration
 public class DatabaseSeeder {
@@ -21,7 +20,9 @@ public class DatabaseSeeder {
                         com.umdelivery.api.repository.OrderRepository orderRepository,
                         com.umdelivery.api.repository.DriverRepository driverRepository,
                         com.umdelivery.api.repository.BidRepository bidRepository,
-                        com.umdelivery.api.repository.DispatchEventRepository dispatchEventRepository) {
+                        com.umdelivery.api.repository.DispatchEventRepository dispatchEventRepository,
+                        com.umdelivery.api.repository.UserRepository userRepository,
+                        org.springframework.security.crypto.password.PasswordEncoder passwordEncoder) {
                 return args -> {
                         // Check if DB is empty to avoid duplicates on restart
                         // if (locationRepository.count() > 0) {
@@ -38,24 +39,44 @@ public class DatabaseSeeder {
                         driverRepository.deleteAll();
                         routeRepository.deleteAll();
 
+                        if (userRepository != null)
+                                userRepository.deleteAll();
+
                         locationRepository.deleteAll(); // FORCE RESET for this fix
 
                         System.out.println("Seeding database with DETAILED UM Campus locations...");
 
                         // Seed a test driver
-                        DriverEntity testDriver = new DriverEntity();
-                        testDriver.setName("Ali Driver");
-                        testDriver.setEmail("ali@driver.com");
-                        testDriver.setPhone("0123456789");
-                        // testDriver.setIdentityNumber("900101-14-1234"); // Removed: Not in Entity
-                        // testDriver.setLicenseNumber("D12345678"); // Removed: Not in Entity
-                        testDriver.setPlateNumber("WWA 1234");
-                        testDriver.setVehicleType("motorcycle");
-                        testDriver.setStatus("available");
-                        testDriver.setAccountStatus("active");
-                        testDriver.setDriverCode("DR-ALI"); // Fixed code we can target
-                        testDriver.setPassword("password"); // In real app, hash this
-                        driverRepository.save(testDriver);
+                        final DriverEntity testDriver;
+
+                        // 1. Create User
+                        if (userRepository != null) {
+                                com.umdelivery.api.entity.UserEntity user = new com.umdelivery.api.entity.UserEntity();
+                                user.setFullName("Ali Driver"); // Use setFullName
+                                user.setEmail("ali@driver.com");
+                                user.setPhone("0123456789");
+                                user.setPasswordHash(passwordEncoder.encode("password")); // Use encoded password
+                                user.setRole("DRIVER");
+                                userRepository.save(user);
+
+                                // 2. Create Driver
+                                DriverEntity driver = new DriverEntity();
+                                driver.setName("Ali Driver");
+                                driver.setEmail("ali@driver.com");
+                                driver.setPhone("0123456789");
+                                // driver.setIdentityNumber("900101-14-1234"); // Removed: Not in Entity
+                                // driver.setLicenseNumber("D12345678"); // Removed: Not in Entity
+                                driver.setPlateNumber("WWA 1234");
+                                driver.setVehicleType("motorcycle");
+                                driver.setStatus("available");
+                                driver.setAccountStatus("active");
+                                driver.setDriverCode("DR-ALI"); // Fixed code we can target
+                                driver.setPassword("password"); // Legacy field, kept for now
+                                driver.setUser(user); // Link User
+                                testDriver = driverRepository.save(driver);
+                        } else {
+                                testDriver = null;
+                        }
 
                         // Helper map to build routes later
                         MyHashMap<String, LocationEntity> locs = new MyHashMap<>();
@@ -204,7 +225,7 @@ public class DatabaseSeeder {
                         // Connect Cafes to their Blocks
                         // Connect Cafes to their Blocks
                         for (Entry<String, LocationEntity> entry : locs.entrySet()) { // MyLinkedList implements
-                                                                                      // Iterable
+                                // Iterable
                                 String k = entry.getKey();
                                 LocationEntity v = entry.getValue();
                                 if (k.endsWith("_cafe")) {
@@ -247,8 +268,10 @@ public class DatabaseSeeder {
                                         locs.get("kk10_main"), "pending", null, 4.50);
 
                         // Assign Driver to a location (FSKTM) to enable pathfinding
-                        testDriver.setCurrentLocation(locs.get("fsktm_main"));
-                        driverRepository.save(testDriver);
+                        if (testDriver != null) {
+                                testDriver.setCurrentLocation(locs.get("fsktm_main"));
+                                driverRepository.save(testDriver);
+                        }
 
                         System.out.println("Database seeding completed with " + locs.size() + " locations.");
                 };

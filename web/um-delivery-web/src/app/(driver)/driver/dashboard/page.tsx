@@ -9,12 +9,14 @@ import { Button } from '@/components/ui/button';
 import { LoadingState, EmptyState, ErrorState } from '@/components/states/UIStates';
 import { showToast } from '@/lib/hooks';
 import { cn, formatTime } from '@/lib/utils';
-import { MapPin, Navigation, Phone, CheckCircle, Clock, Package, ArrowRight, Gavel, RefreshCw, Loader2 } from 'lucide-react';
+import { MapPin, Navigation, Phone, CheckCircle, Clock, Package, ArrowRight, Gavel, RefreshCw, Loader2, ListChecks } from 'lucide-react';
 import Link from 'next/link';
 import { EnhancedMap } from '@/components/map/EnhancedMap';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
+import { EarningsSummary } from '@/components/driver/EarningsSummary';
+import { ActiveOrderCard } from '@/components/driver/ActiveOrderCard';
 import {
     Dialog,
     DialogContent,
@@ -25,95 +27,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-
-// ==========================================
-// Tap-Hold Button Component
-// ==========================================
-
-interface TapHoldButtonProps {
-    onComplete: () => void;
-    holdDuration?: number;
-    disabled?: boolean;
-    children: React.ReactNode;
-    className?: string;
-}
-
-function TapHoldButton({ onComplete, holdDuration = 1000, disabled, children, className }: TapHoldButtonProps) {
-    const [progress, setProgress] = useState(0);
-    const [isHolding, setIsHolding] = useState(false);
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
-    const startTimeRef = useRef<number>(0);
-
-    const startHold = () => {
-        if (disabled) return;
-        setIsHolding(true);
-        startTimeRef.current = Date.now();
-
-        intervalRef.current = setInterval(() => {
-            const elapsed = Date.now() - startTimeRef.current;
-            const newProgress = Math.min((elapsed / holdDuration) * 100, 100);
-            setProgress(newProgress);
-
-            if (elapsed >= holdDuration) {
-                endHold(true);
-            }
-        }, 16);
-    };
-
-    const endHold = (completed = false) => {
-        if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-        }
-        setIsHolding(false);
-        setProgress(0);
-
-        if (completed) {
-            onComplete();
-        }
-    };
-
-    useEffect(() => {
-        return () => {
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-            }
-        };
-    }, []);
-
-    return (
-        <button
-            onMouseDown={startHold}
-            onMouseUp={() => endHold(false)}
-            onMouseLeave={() => endHold(false)}
-            onTouchStart={startHold}
-            onTouchEnd={() => endHold(false)}
-            disabled={disabled}
-            className={cn(
-                'relative h-14 w-full rounded-button font-semibold text-white overflow-hidden transition-colors',
-                disabled ? 'bg-slate-300 cursor-not-allowed' : 'bg-emerald-500 active:bg-emerald-600',
-                className
-            )}
-        >
-            {/* Progress bar */}
-            <div
-                className="absolute inset-0 bg-emerald-400 transition-all duration-75"
-                style={{ width: `${progress}%` }}
-            />
-
-            {/* Content */}
-            <span className="relative z-10 flex items-center justify-center gap-2">
-                {isHolding ? (
-                    <>
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Hold...
-                    </>
-                ) : (
-                    children
-                )}
-            </span>
-        </button>
-    );
-}
 
 // ==========================================
 // Driver Dashboard Page
@@ -128,7 +41,6 @@ export default function DriverDashboardPage() {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isUpdating, setIsUpdating] = useState(false);
-    const [trackData, setTrackData] = useState<any>(null);
 
     // Marketplace Interaction State
     const [acceptingId, setAcceptingId] = useState<string | null>(null);
@@ -167,73 +79,27 @@ export default function DriverDashboardPage() {
         return () => clearInterval(interval);
     }, [fetchAllData]);
 
-    // Current active order (My Orders)
-    const currentOrder = myOrders.find(o =>
+    // Current active orders (My Orders)
+    // Supports multiple orders!
+    const activeOrders = myOrders.filter(o =>
         o.status === OrderStatus.ASSIGNED ||
         o.status === OrderStatus.PICKED_UP ||
         o.status === OrderStatus.DELIVERING
     );
 
-    // Fetch tracking data for current order
-    useEffect(() => {
-        if (currentOrder) {
-            apiClient.trackOrder(currentOrder.id)
-                .then(setTrackData)
-                .catch(console.error);
-        } else {
-            setTrackData(null);
-        }
-    }, [currentOrder?.id]);
-
-    // Next queued order
-    const nextOrder = myOrders.find(o =>
-        o.status === OrderStatus.ASSIGNED && o.id !== currentOrder?.id
-    );
-
     // Today's completed count
     const completedToday = myOrders.filter(o => o.status === OrderStatus.DELIVERED).length;
-
-    // Handle status update
-    const updateStatus = async (orderId: string, newStatus: OrderStatus) => {
-        setIsUpdating(true);
-        try {
-            // Call the appropriate endpoint based on target status
-            switch (newStatus) {
-                case OrderStatus.PICKED_UP:
-                    await apiClient.markPickedUp(orderId);
-                    break;
-                case OrderStatus.DELIVERING:
-                    await apiClient.markDelivering(orderId);
-                    break;
-                case OrderStatus.DELIVERED:
-                    await apiClient.markDelivered(orderId);
-                    break;
-                default:
-                    throw new Error(`Unsupported status transition: ${newStatus}`);
-            }
-            showToast(
-                'success',
-                newStatus === OrderStatus.PICKED_UP ? 'Picked up!' :
-                    newStatus === OrderStatus.DELIVERING ? 'Delivery started' :
-                        newStatus === OrderStatus.DELIVERED ? '✓ Delivery complete!' : 'Status updated'
-            );
-            fetchAllData();
-            // Refresh tracking data
-            if (currentOrder) {
-                apiClient.trackOrder(currentOrder.id).then(setTrackData);
-            }
-        } catch (err) {
-            showToast('error', 'Failed to update status');
-            console.error(err);
-        } finally {
-            setIsUpdating(false);
-        }
-    };
 
     // Marketplace Actions
     const handleAccept = async (order: Order) => {
         if (!user?.driverId) {
             showToast('error', 'Profile Incomplete: You need an active driver profile.');
+            return;
+        }
+
+        // Limit active orders to 3
+        if (activeOrders.length >= 3) {
+            showToast('error', 'Order Limit Reached: Finish some deliveries first!');
             return;
         }
 
@@ -289,28 +155,6 @@ export default function DriverDashboardPage() {
         }
     };
 
-    // Get next action for current order
-    const getNextAction = (order: Order) => {
-        switch (order.status) {
-            case OrderStatus.ASSIGNED:
-                return { label: 'Pick Up', action: () => updateStatus(order.id, OrderStatus.PICKED_UP) };
-            case OrderStatus.PICKED_UP:
-                return { label: 'Start Delivery', action: () => updateStatus(order.id, OrderStatus.DELIVERING) };
-            case OrderStatus.DELIVERING:
-                return { label: 'Complete Delivery', action: () => updateStatus(order.id, OrderStatus.DELIVERED), tapHold: true };
-            default:
-                return null;
-        }
-    };
-
-    // Get current phase location
-    const getCurrentLocation = (order: Order) => {
-        if (order.status === OrderStatus.ASSIGNED || order.status === OrderStatus.PICKED_UP) {
-            return { label: 'GO TO PICKUP', location: order.pickupLocation, code: order.pickupLocationCode };
-        }
-        return { label: 'DELIVER TO', location: order.deliveryLocation, code: order.deliveryLocationCode };
-    };
-
     if (isLoading) {
         return <LoadingState />;
     }
@@ -343,86 +187,27 @@ export default function DriverDashboardPage() {
             <div className="p-4 space-y-8">
                 {/* SECTION 1: ACTIVE JOBS */}
                 <div className="space-y-4">
-                    {currentOrder ? (
-                        <div className="bg-white rounded-card border-2 border-primary shadow-lg overflow-hidden">
-                            {/* Active Job Card Content (Map, Details, Actions) */}
-                            <div className="bg-primary/5 px-4 py-2 border-b border-primary/20 flex justify-between items-center">
-                                <span className="text-xs font-semibold text-primary uppercase tracking-wide">
-                                    Current Order
-                                </span>
-                                <span className="text-xs font-bold text-primary">IN PROGRESS</span>
-                            </div>
-
-                            {/* Map View */}
-                            <div className="h-64 w-full bg-slate-100 relative">
-                                {currentOrder && trackData && (
-                                    <EnhancedMap
-                                        height="100%"
-                                        className="w-full h-full"
-                                        orders={[{
-                                            id: currentOrder.id,
-                                            code: currentOrder.orderCode,
-                                            pickupLat: trackData.pickupCoords?.lat || 0,
-                                            pickupLng: trackData.pickupCoords?.lng || 0,
-                                            deliveryLat: trackData.deliveryCoords?.lat || 0,
-                                            deliveryLng: trackData.deliveryCoords?.lng || 0,
-                                            status: currentOrder.status
-                                        }]}
-                                        drivers={trackData.driverLocation ? [{
-                                            id: 'me',
-                                            name: 'Me',
-                                            lat: trackData.driverLocation.lat,
-                                            lng: trackData.driverLocation.lng,
-                                            status: 'delivering'
-                                        }] : []}
-                                        routePath={trackData.routePath}
-                                        showClustering={false}
-                                    />
-                                )}
-                                {currentOrder && !trackData && (
-                                    <div className="absolute inset-0 flex items-center justify-center text-slate-400">
-                                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                                    </div>
+                    {activeOrders.length > 0 ? (
+                        <>
+                            <div className="flex items-center justify-between">
+                                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                    <ListChecks className="w-5 h-5 text-emerald-600" />
+                                    Active Orders ({activeOrders.length})
+                                </h2>
+                                {activeOrders.length >= 3 && (
+                                    <span className="text-xs font-bold text-red-500 bg-red-50 px-2 py-1 rounded-full">
+                                        MAX CAPACITY
+                                    </span>
                                 )}
                             </div>
 
-                            <div className="p-4 space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <span className="font-bold text-lg text-slate-900">{currentOrder.orderCode}</span>
-                                    <StatusBadge status={currentOrder.status} />
-                                </div>
-
-                                {/* Location & Action Logic */}
-                                {(() => {
-                                    const loc = getCurrentLocation(currentOrder);
-                                    return (
-                                        <div className="bg-slate-50 rounded-lg p-4">
-                                            <div className="text-xs font-semibold text-slate-500 uppercase mb-1">
-                                                {loc.label}
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <div className="font-semibold text-slate-900 text-lg">{loc.location}</div>
-                                                    <div className="text-sm text-slate-500">{loc.code}</div>
-                                                </div>
-                                                <a href={`https://maps.google.com/?q=${encodeURIComponent(loc.location)}`} target="_blank" rel="noopener noreferrer" className="p-3 bg-blue-500 text-white rounded-full hover:bg-blue-600 transition-colors">
-                                                    <Navigation className="h-5 w-5" />
-                                                </a>
-                                            </div>
-                                        </div>
-                                    );
-                                })()}
-
-                                {(() => {
-                                    const action = getNextAction(currentOrder);
-                                    if (!action) return null;
-                                    if (action.tapHold) {
-                                        return <TapHoldButton onComplete={action.action} disabled={isUpdating}><CheckCircle className="h-5 w-5" /> Hold to Complete</TapHoldButton>;
-                                    }
-                                    return <Button onClick={action.action} disabled={isUpdating} className="w-full h-14 text-base font-semibold">{action.label}</Button>;
-                                })()}
+                            {/* Render Active Order Cards */}
+                            <div className="space-y-4">
+                                {activeOrders.map(order => (
+                                    <ActiveOrderCard key={order.id} order={order} onUpdate={fetchAllData} />
+                                ))}
                             </div>
-                        </div>
+                        </>
                     ) : (
                         <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-6 text-center">
                             <h3 className="font-semibold text-indigo-900 mb-1">You are online</h3>
@@ -431,7 +216,15 @@ export default function DriverDashboardPage() {
                     )}
                 </div>
 
-                {/* SECTION 2: MARKETPLACE / AVAILABLE ORDERS */}
+                {/* SECTION 2: EARNINGS */}
+                <div className="space-y-4">
+                    <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        💰 My Earnings
+                    </h2>
+                    <EarningsSummary driverCode={user?.driverId} />
+                </div>
+
+                {/* SECTION 3: MARKETPLACE / AVAILABLE ORDERS */}
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
                         <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -493,7 +286,7 @@ export default function DriverDashboardPage() {
                                             <Button
                                                 className="flex-1 font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
                                                 onClick={(e) => { e.stopPropagation(); handleAccept(order); }}
-                                                disabled={acceptingId === order.id || biddingId === order.id || !!currentOrder}
+                                                disabled={acceptingId === order.id || biddingId === order.id || activeOrders.length >= 3}
                                             >
                                                 {acceptingId === order.id ? (
                                                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Accepting...</>
@@ -626,7 +419,7 @@ export default function DriverDashboardPage() {
                                 if (selectedOrder) handleAccept(selectedOrder);
                                 setIsViewDialogOpen(false);
                             }}
-                            disabled={!!currentOrder}
+                            disabled={activeOrders.length >= 3}
                         >
                             Accept Order
                         </Button>

@@ -30,7 +30,6 @@ public class DriverController {
     @GetMapping
     public List<Map<String, Object>> getAllDrivers() {
         Iterable<DriverEntity> drivers = driverRepository.findAll();
-        // Manually filter out deleted/banned if needed, or just return all for admin
         List<Map<String, Object>> result = new ArrayList<>();
         for (DriverEntity d : drivers) {
             result.add(driverToMap(d));
@@ -96,7 +95,7 @@ public class DriverController {
         if (driver == null)
             return ResponseEntity.notFound().build();
 
-        String action = body.get("action"); // "approve" or "reject"
+        String action = body.get("action");
         String pendingJson = driver.getPendingUpdateJson();
 
         if (pendingJson == null) {
@@ -108,7 +107,6 @@ public class DriverController {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> updates = objectMapper.readValue(pendingJson, Map.class);
 
-                // Apply allowed updates
                 if (updates.containsKey("name"))
                     driver.setName((String) updates.get("name"));
                 if (updates.containsKey("email"))
@@ -120,7 +118,6 @@ public class DriverController {
                 if (updates.containsKey("vehicleType"))
                     driver.setVehicleType((String) updates.get("vehicleType"));
 
-                // Clear request
                 driver.setPendingUpdateJson(null);
                 driverRepository.save(driver);
                 return ResponseEntity.ok(Map.of("message", "Update approved", "driver", driverToMap(driver)));
@@ -141,7 +138,6 @@ public class DriverController {
      */
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> registerDriver(@RequestBody Map<String, String> request) {
-        // ... (keep existing implementation) ...
         String name = request.get("name");
         String plateNumber = request.get("plateNumber");
         String email = request.get("email");
@@ -197,11 +193,6 @@ public class DriverController {
                 "driver", driverToMap(saved)));
     }
 
-    // ... (approve/reject/ban/delete methods remain the same) ...
-
-    /**
-     * POST /drivers/{id}/approve - Approve a driver
-     */
     @PostMapping("/{id}/approve")
     public ResponseEntity<Map<String, Object>> approveDriver(@PathVariable("id") UUID id) {
         DriverEntity driver = driverRepository.findById(id).orElse(null);
@@ -214,7 +205,63 @@ public class DriverController {
         return ResponseEntity.ok(Map.of("message", "Driver approved", "driver", driverToMap(driver)));
     }
 
-    // ... (rest of methods) ...
+    @PostMapping("/{id}/reject")
+    public ResponseEntity<Map<String, Object>> rejectDriver(@PathVariable("id") UUID id) {
+        DriverEntity driver = driverRepository.findById(id).orElse(null);
+        if (driver == null)
+            return ResponseEntity.notFound().build();
+
+        driver.setAccountStatus("rejected");
+        driver = driverRepository.save(driver);
+        return ResponseEntity.ok(Map.of("message", "Driver rejected", "driver", driverToMap(driver)));
+    }
+
+    @PostMapping("/{id}/ban")
+    public ResponseEntity<Map<String, Object>> banDriver(@PathVariable("id") UUID id) {
+        DriverEntity driver = driverRepository.findById(id).orElse(null);
+        if (driver == null)
+            return ResponseEntity.notFound().build();
+
+        driver.setAccountStatus("banned");
+        driver = driverRepository.save(driver);
+        return ResponseEntity.ok(Map.of("message", "Driver banned", "driver", driverToMap(driver)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteDriver(@PathVariable("id") UUID id) {
+        if (!driverRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        driverRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * PATCH /{id} - Update generic driver details (status, etc)
+     */
+    @PatchMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> updateDriver(
+            @PathVariable("id") UUID id,
+            @RequestBody Map<String, Object> updates) {
+
+        DriverEntity driver = driverRepository.findById(id).orElse(null);
+        if (driver == null)
+            return ResponseEntity.notFound().build();
+
+        if (updates.containsKey("status")) {
+            driver.setStatus((String) updates.get("status"));
+        }
+        if (updates.containsKey("plateNumber")) {
+            driver.setPlateNumber((String) updates.get("plateNumber"));
+        }
+
+        driver = driverRepository.save(driver);
+        return ResponseEntity.ok(Map.of("message", "Driver updated", "driver", driverToMap(driver)));
+    }
+
+    // ==========================================
+    // MAPPERS
+    // ==========================================
 
     private Map<String, Object> driverToMap(DriverEntity entity) {
         Map<String, Object> map = new LinkedHashMap<>();
@@ -236,7 +283,6 @@ public class DriverController {
         map.put("accountStatus", entity.getAccountStatus());
         map.put("createdAt", entity.getCreatedAt());
 
-        // Include pending update info
         if (entity.getPendingUpdateJson() != null) {
             try {
                 map.put("pendingUpdate", objectMapper.readValue(entity.getPendingUpdateJson(), Map.class));

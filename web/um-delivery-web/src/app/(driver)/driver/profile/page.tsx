@@ -13,6 +13,7 @@ export default function DriverProfilePage() {
     const { user, logout } = useAuth();
     const router = useRouter();
     const [driver, setDriver] = useState<Driver | null>(null); // Full driver object
+    const [driverError, setDriverError] = useState(false); // Track API errors
     const [isEditing, setIsEditing] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
@@ -28,6 +29,7 @@ export default function DriverProfilePage() {
         const fetchDriver = async () => {
             if (user?.id) {
                 try {
+                    setDriverError(false);
                     const data = await apiClient.getDriver(user.id);
                     setDriver(data);
                     setFormData({
@@ -38,7 +40,13 @@ export default function DriverProfilePage() {
                         vehicleType: data.vehicleType || 'motorcycle'
                     });
                 } catch (e) {
-                    // console.error(e);
+                    setDriverError(true);
+                    // Use user data as fallback for form
+                    setFormData(prev => ({
+                        ...prev,
+                        name: user.name || '',
+                        email: user.email || ''
+                    }));
                 }
             }
         };
@@ -76,10 +84,9 @@ export default function DriverProfilePage() {
 
             await apiClient.requestDriverUpdate(user.id, updates);
             showToast('success', 'Update request submitted for approval');
-            setIsEditing(false);
-            // Refresh driver data
-            const updated = await apiClient.getDriver(user.id);
-            setDriver(updated);
+            setIsEditing(false);  // Close modal first
+            // Refresh driver data in background
+            apiClient.getDriver(user.id).then(updated => setDriver(updated)).catch(console.error);
         } catch (err) {
             showToast('error', 'Failed to submit request');
         } finally {
@@ -112,27 +119,27 @@ export default function DriverProfilePage() {
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-slate-900">{user.name}</h2>
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 mt-1">
-                            {user.role.toUpperCase()}
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 mt-1">
+                            DRIVER
                         </span>
                         {user.driverId && (
                             <div className="text-sm text-slate-500 mt-1">ID: {user.driverId}</div>
                         )}
                     </div>
-                </div>
 
-                <div className="space-y-4">
-                    <div className="flex items-center gap-3 text-slate-600">
-                        <Mail className="w-5 h-5 text-slate-400" />
-                        <span>{user.email}</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-slate-600">
-                        <Phone className="w-5 h-5 text-slate-400" />
-                        <span>{driver?.phone || 'Loading...'}</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-slate-600">
-                        <Truck className="w-5 h-5 text-slate-400" />
-                        <span className="uppercase font-mono">{driver?.plateNumber || 'No vehicle'}</span>
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-3 text-slate-600">
+                            <Mail className="w-5 h-5 text-slate-400" />
+                            <span>{user.email || 'Not set'}</span>
+                        </div>
+                        <div className="flex items-center gap-3 text-slate-600">
+                            <Phone className="w-5 h-5 text-slate-400" />
+                            <span>{driver?.phone || (driverError ? 'Not available' : 'Loading...')}</span>
+                        </div>
+                        <div className="flex items-center gap-3 text-slate-600">
+                            <Truck className="w-5 h-5 text-slate-400" />
+                            <span className="uppercase font-mono">{driver?.plateNumber || (driverError ? 'Not registered' : 'Loading...')}</span>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -6,7 +6,7 @@ import { apiClient } from '@/lib/api';
 import { Location, Priority } from '@/lib/types';
 import { usePolling, toast } from '@/lib/hooks';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { MapPin, ArrowRight, Send, AlertCircle } from 'lucide-react';
+import { MapPin, ArrowRight, Send, AlertCircle, DollarSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState } from '@/components/states/UIStates';
 
@@ -19,8 +19,17 @@ export default function StudentNewOrderPage() {
     const [priority, setPriority] = useState<Priority>(2);
     const [description, setDescription] = useState('');
     const [requiresCare, setRequiresCare] = useState(false);
+    const [offerPrice, setOfferPrice] = useState('5.00'); // Default price
     const [notes, setNotes] = useState('');
     const [submitting, setSubmitting] = useState(false);
+
+    // Validation error state
+    const [errors, setErrors] = useState<{
+        pickup?: string;
+        delivery?: string;
+        description?: string;
+        price?: string;
+    }>({});
 
     const { data: locations, error, isLoading } = usePolling({
         fetcher: () => apiClient.getLocations(),
@@ -33,14 +42,37 @@ export default function StudentNewOrderPage() {
         return `ORD-${timestamp}-${random}`;
     };
 
+    const validateForm = (): boolean => {
+        const newErrors: typeof errors = {};
+
+        if (!pickupCode) {
+            newErrors.pickup = 'Please select a pickup location';
+        }
+        if (!deliveryCode) {
+            newErrors.delivery = 'Please select a delivery location';
+        }
+        if (pickupCode && deliveryCode && pickupCode === deliveryCode) {
+            newErrors.delivery = 'Pickup and delivery locations must be different';
+        }
+        if (!description.trim()) {
+            newErrors.description = 'Please describe the item to be delivered';
+        }
+
+        const price = parseFloat(offerPrice);
+        if (isNaN(price) || price <= 0) {
+            newErrors.price = 'Please enter a valid price (minimum RM 0.10)';
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!pickupCode || !deliveryCode) {
-            toast.error('Please select pickup and delivery locations');
-            return;
-        }
-        if (pickupCode === deliveryCode) {
-            toast.error('Pickup and delivery locations must be different');
+
+        // Clear previous errors and validate
+        if (!validateForm()) {
+            toast.error('Please fill in all required fields');
             return;
         }
 
@@ -55,6 +87,7 @@ export default function StudentNewOrderPage() {
                 priority,
                 description,
                 requiresCare,
+                offerPrice: parseFloat(offerPrice), // Send manual price
                 notes: notes || undefined,
             });
             toast.success('Order created successfully!');
@@ -83,13 +116,15 @@ export default function StudentNewOrderPage() {
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">
                             <MapPin className="h-4 w-4 inline mr-1 text-emerald-500" />
-                            Pickup Location
+                            Pickup Location <span className="text-red-500">*</span>
                         </label>
                         <select
                             value={pickupCode}
-                            onChange={(e) => setPickupCode(e.target.value)}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                            required
+                            onChange={(e) => {
+                                setPickupCode(e.target.value);
+                                if (errors.pickup) setErrors(prev => ({ ...prev, pickup: undefined }));
+                            }}
+                            className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${errors.pickup ? 'border-red-500 ring-2 ring-red-500/20' : 'border-slate-200'}`}
                         >
                             <option value="">Select pickup location</option>
                             {locations?.map((loc) => (
@@ -98,6 +133,12 @@ export default function StudentNewOrderPage() {
                                 </option>
                             ))}
                         </select>
+                        {errors.pickup && (
+                            <p className="mt-1.5 text-sm text-red-600 flex items-center gap-1">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                {errors.pickup}
+                            </p>
+                        )}
                     </div>
 
                     <div className="flex justify-center">
@@ -107,13 +148,15 @@ export default function StudentNewOrderPage() {
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">
                             <MapPin className="h-4 w-4 inline mr-1 text-red-500" />
-                            Delivery Location
+                            Delivery Location <span className="text-red-500">*</span>
                         </label>
                         <select
                             value={deliveryCode}
-                            onChange={(e) => setDeliveryCode(e.target.value)}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                            required
+                            onChange={(e) => {
+                                setDeliveryCode(e.target.value);
+                                if (errors.delivery) setErrors(prev => ({ ...prev, delivery: undefined }));
+                            }}
+                            className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${errors.delivery ? 'border-red-500 ring-2 ring-red-500/20' : 'border-slate-200'}`}
                         >
                             <option value="">Select delivery location</option>
                             {locations?.map((loc) => (
@@ -122,6 +165,12 @@ export default function StudentNewOrderPage() {
                                 </option>
                             ))}
                         </select>
+                        {errors.delivery && (
+                            <p className="mt-1.5 text-sm text-red-600 flex items-center gap-1">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                {errors.delivery}
+                            </p>
+                        )}
                     </div>
                 </div>
 
@@ -130,17 +179,17 @@ export default function StudentNewOrderPage() {
                     <h3 className="font-semibold text-slate-800 mb-4">Priority</h3>
                     <div className="flex gap-3">
                         {[
-                            { value: 1, label: 'Urgent', color: 'bg-red-500 border-red-500 text-white' },
-                            { value: 2, label: 'Normal', color: 'bg-slate-100 border-slate-300 text-slate-700' },
-                            { value: 3, label: 'Low', color: 'bg-slate-50 border-slate-200 text-slate-500' },
+                            { value: 1, label: 'Urgent', activeStyle: 'bg-red-500 border-red-500 text-white ring-2 ring-red-500/30' },
+                            { value: 2, label: 'Normal', activeStyle: 'bg-indigo-500 border-indigo-500 text-white ring-2 ring-indigo-500/30' },
+                            { value: 3, label: 'Low', activeStyle: 'bg-slate-500 border-slate-500 text-white ring-2 ring-slate-500/30' },
                         ].map((opt) => (
                             <button
                                 key={opt.value}
                                 type="button"
                                 onClick={() => setPriority(opt.value as Priority)}
-                                className={`flex-1 py-2.5 rounded-xl text-sm font-medium border-2 transition ${priority === opt.value
-                                    ? opt.color
-                                    : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                                className={`flex-1 py-2.5 rounded-xl text-sm font-medium border-2 transition-all duration-150 ${priority === opt.value
+                                    ? opt.activeStyle
+                                    : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                                     }`}
                             >
                                 {opt.label}
@@ -161,16 +210,51 @@ export default function StudentNewOrderPage() {
 
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">
-                            Item Description
+                            Item Description <span className="text-red-500">*</span>
                         </label>
                         <textarea
                             value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="e.g. Box of books, Laptop, Documents..."
-                            className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none"
-                            rows={2}
-                            required
+                            onChange={(e) => {
+                                setDescription(e.target.value);
+                                if (errors.description) setErrors(prev => ({ ...prev, description: undefined }));
+                            }}
+                            placeholder="E.g., Laptop charger, Books, Food container..."
+                            className={`w-full p-4 bg-white rounded-xl border ${errors.description ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 focus:ring-indigo-500'} focus:ring-2 outline-none transition-all placeholder:text-slate-400`}
                         />
+                        {errors.description && (
+                            <div className="flex items-center gap-2 text-red-600 text-sm mt-2 animate-in slide-in-from-top-1">
+                                <AlertCircle className="w-4 h-4" />
+                                <span>{errors.description}</span>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Offer Price Input */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Offer Price</label>
+                        <div className="relative">
+                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                <span className="text-slate-500 font-bold">RM</span>
+                            </div>
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.50"
+                                value={offerPrice}
+                                onChange={(e) => {
+                                    setOfferPrice(e.target.value);
+                                    if (errors.price) setErrors(prev => ({ ...prev, price: undefined }));
+                                }}
+                                className={`w-full pl-12 pr-4 py-4 bg-white rounded-xl border ${errors.price ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 focus:ring-indigo-500'} focus:ring-2 outline-none transition-all font-mono text-lg font-bold`}
+                            />
+                        </div>
+                        {errors.price && (
+                            <div className="flex items-center gap-2 text-red-600 text-sm mt-2">
+                                <AlertCircle className="w-4 h-4" />
+                                <span>{errors.price}</span>
+                            </div>
+                        )}
+                        <p className="text-xs text-slate-500 mt-2">Enter the amount you are willing to pay for this delivery.</p>
                     </div>
 
                     <div className="bg-amber-50 rounded-xl p-4 border border-amber-100">

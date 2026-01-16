@@ -107,6 +107,7 @@ class ApiClient {
         priority: number;
         description?: string;
         requiresCare?: boolean;
+        offerPrice?: number;
         notes?: string;
     }): Promise<Order> {
         return this.request<Order>('/orders', {

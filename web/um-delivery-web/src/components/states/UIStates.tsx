@@ -232,6 +232,7 @@ interface ConfirmDialogProps {
     title: string;
     message: string;
     confirmText?: string;
+    cancelText?: string;  // Customizable dismiss button text
     variant?: 'danger' | 'warning' | 'default';
     onConfirm: () => void;
     onCancel: () => void;
@@ -242,6 +243,7 @@ export function ConfirmDialog({
     title,
     message,
     confirmText = 'Confirm',
+    cancelText = 'Go Back',  // Changed from 'Cancel' to avoid confusion
     variant = 'default',
     onConfirm,
     onCancel,
@@ -262,7 +264,7 @@ export function ConfirmDialog({
                 <p className="text-slate-600 mb-6">{message}</p>
                 <div className="flex gap-3 justify-end">
                     <Button variant="outline" onClick={onCancel}>
-                        Cancel
+                        {cancelText}
                     </Button>
                     <Button className={confirmButtonClass} onClick={onConfirm}>
                         {confirmText}

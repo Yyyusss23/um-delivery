@@ -21,6 +21,7 @@ import java.util.*;
  */
 @RestController
 @RequestMapping("/orders")
+@SuppressWarnings("null")
 public class OrderController {
 
     private final OrderRepository orderRepository;
@@ -527,7 +528,7 @@ public class OrderController {
             Object driverIdentifier = driverIdStr;
 
             // NOTE: persistenceService.assignOrder does basic assignment logic
-            PathResult pathResult = persistenceService.assignOrder(id, driverIdentifier);
+            persistenceService.assignOrder(id, driverIdentifier);
 
             // Refetch order to get updated state
             order = orderRepository.findById(id).orElse(null);
@@ -583,7 +584,7 @@ public class OrderController {
      */
     @PostMapping("/{id}/rate")
     public ResponseEntity<Map<String, Object>> rateOrder(
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @RequestBody Map<String, Object> request) {
 
         String raterType = (String) request.get("raterType");
@@ -641,7 +642,7 @@ public class OrderController {
      * GET /orders/{id}/ratings - Get all ratings for an order
      */
     @GetMapping("/{id}/ratings")
-    public ResponseEntity<Map<String, Object>> getOrderRatings(@PathVariable UUID id) {
+    public ResponseEntity<Map<String, Object>> getOrderRatings(@PathVariable("id") UUID id) {
         Optional<OrderEntity> orderOpt = orderRepository.findById(id);
         if (orderOpt.isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("error", "Order not found"));

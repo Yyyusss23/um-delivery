@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { apiClient } from '@/lib/api';
 import { Order, OrderStatus, Bid } from '@/lib/types';
 import { usePolling, toast } from '@/lib/hooks';
-import { Package, MapPin, Clock, ArrowRight, Plus, X, Inbox, Loader2, User } from 'lucide-react';
+import { Package, MapPin, Clock, ArrowRight, Plus, X, Inbox, Loader2, User, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, EmptyState, ConfirmDialog } from '@/components/states/UIStates';
 import { useState } from 'react';
@@ -17,6 +17,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 const statusStyles: Record<string, string> = {
     pending: 'bg-amber-100 text-amber-700',
@@ -30,6 +31,7 @@ const statusStyles: Record<string, string> = {
 export default function SenderOrdersPage() {
     const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
+    const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
 
     // Bidding State
     const [viewBidsOrderId, setViewBidsOrderId] = useState<string | null>(null);
@@ -43,6 +45,15 @@ export default function SenderOrdersPage() {
     });
 
     const orders = ordersData?.orders || [];
+
+    // Split orders into active and history
+    const activeOrders = orders.filter((o: Order) =>
+        ['pending', 'assigned', 'picked_up', 'delivering'].includes(o.status)
+    );
+    const historyOrders = orders.filter((o: Order) =>
+        ['delivered', 'cancelled', 'failed'].includes(o.status)
+    );
+    const displayOrders = activeTab === 'active' ? activeOrders : historyOrders;
 
     const handleCancel = async () => {
         if (!cancelOrderId) return;
@@ -105,9 +116,37 @@ export default function SenderOrdersPage() {
                 </Link>
             </div>
 
-            {orders && orders.length > 0 ? (
+            {/* Tabs */}
+            <div className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+                <button
+                    onClick={() => setActiveTab('active')}
+                    className={cn(
+                        'px-4 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-1.5',
+                        activeTab === 'active'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                    )}
+                >
+                    <Package className="h-4 w-4" />
+                    Active ({activeOrders.length})
+                </button>
+                <button
+                    onClick={() => setActiveTab('history')}
+                    className={cn(
+                        'px-4 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-1.5',
+                        activeTab === 'history'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                    )}
+                >
+                    <History className="h-4 w-4" />
+                    History ({historyOrders.length})
+                </button>
+            </div>
+
+            {displayOrders && displayOrders.length > 0 ? (
                 <div className="space-y-4">
-                    {orders.map((order) => (
+                    {displayOrders.map((order: Order) => (
                         <div key={order.id} className="glass-card rounded-xl p-5">
                             {/* Header: Code & Date */}
                             <div className="flex items-center justify-between mb-2">
@@ -207,16 +246,16 @@ export default function SenderOrdersPage() {
                 </div>
             ) : (
                 <EmptyState
-                    icon={<Package className="h-8 w-8 text-slate-400" />}
-                    title="No orders yet"
-                    description="Create your first delivery order"
-                    action={
+                    icon={activeTab === 'history' ? <History className="h-8 w-8 text-slate-400" /> : <Package className="h-8 w-8 text-slate-400" />}
+                    title={activeTab === 'history' ? 'No order history' : 'No active orders'}
+                    description={activeTab === 'history' ? 'Completed and cancelled orders will appear here' : 'Create your first delivery order'}
+                    action={activeTab === 'active' ? (
                         <Link href="/sender/orders/new">
                             <Button className="bg-indigo-600 hover:bg-indigo-700 text-white">
                                 Create Order
                             </Button>
                         </Link>
-                    }
+                    ) : undefined}
                 />
             )}
 
@@ -225,6 +264,7 @@ export default function SenderOrdersPage() {
                 title="Cancel Order"
                 message="Are you sure you want to cancel this order?"
                 confirmText={cancelling ? 'Cancelling...' : 'Cancel Order'}
+                cancelText="Keep Order"
                 variant="danger"
                 onConfirm={handleCancel}
                 onCancel={() => setCancelOrderId(null)}

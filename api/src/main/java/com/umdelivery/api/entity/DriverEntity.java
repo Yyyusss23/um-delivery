@@ -18,6 +18,10 @@ public class DriverEntity {
     @Column(name = "driver_code", unique = true, nullable = false)
     private String driverCode;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private UserEntity user;
+
     @Column(nullable = false)
     private String name;
 
@@ -207,6 +211,14 @@ public class DriverEntity {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public UserEntity getUser() {
+        return user;
+    }
+
+    public void setUser(UserEntity user) {
+        this.user = user;
     }
 
     public String getPendingUpdateJson() {

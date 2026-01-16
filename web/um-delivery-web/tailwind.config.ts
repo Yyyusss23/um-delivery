@@ -21,13 +21,13 @@ const config: Config = {
                 },
                 // Status colors (per Design Master Document)
                 status: {
-                    pending: "#F59E0B",      // Amber
-                    assigned: "#3B82F6",     // Blue
-                    "picked-up": "#6366F1",  // Indigo
-                    delivering: "#8B5CF6",   // Purple
-                    delivered: "#10B981",    // Green
-                    cancelled: "#FCA5A5",    // Red muted
-                    failed: "#EF4444",       // Red
+                    pending: "#D97706",      // Amber-600 (darker for contrast)
+                    assigned: "#2563EB",     // Blue-600
+                    "picked-up": "#4F46E5",  // Indigo-600
+                    delivering: "#7C3AED",   // Violet-600
+                    delivered: "#059669",    // Emerald-600
+                    cancelled: "#DC2626",    // Red-600 (solid for visibility)
+                    failed: "#B91C1C",       // Red-700
                 },
                 // Priority colors
                 priority: {

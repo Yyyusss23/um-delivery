@@ -163,27 +163,17 @@ export default function LoginPage() {
                         </Button>
                     </form>
 
-                    {/* Demo Hint */}
-                    <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                        <p className="text-xs text-amber-700">
-                            <strong>Demo Mode:</strong> Any credentials will work. Select a role and click Sign In.
+                    <div className="mt-6 text-center space-y-2">
+                        <p className="text-sm text-slate-600">
+                            Don't have an account?{' '}
+                            <span
+                                onClick={() => router.push('/register')}
+                                className="text-indigo-600 font-semibold cursor-pointer hover:underline"
+                            >
+                                Sign up now
+                            </span>
                         </p>
                     </div>
-
-                    {/* Driver Registration Link */}
-                    {activeRole === 'driver' && (
-                        <div className="mt-4 text-center">
-                            <p className="text-sm text-slate-600">
-                                New driver?{' '}
-                                <span
-                                    onClick={() => router.push('/driver/apply')}
-                                    className="text-indigo-600 font-semibold cursor-pointer hover:underline"
-                                >
-                                    Become a Driver
-                                </span>
-                            </p>
-                        </div>
-                    )}
                 </div>
             </div>
         </div>

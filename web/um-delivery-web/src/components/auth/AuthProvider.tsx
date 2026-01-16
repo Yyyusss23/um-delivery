@@ -14,6 +14,7 @@ interface AuthContextType {
     isAuthenticated: boolean;
     login: (role: UserRole, credentials: { email?: string; code?: string; password?: string }) => Promise<boolean>;
     loginWithEmail: (email: string, password: string) => Promise<boolean>;
+    register: (endpoint: string, data: any) => Promise<boolean>;
     logout: () => Promise<void>;
     setMockUser: (user: User | null) => void;
 }
@@ -43,13 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 apiClient.setToken(token);
 
                 // Validate token with backend (non-blocking)
-                // Skip validation for mock tokens (they start with 'mock-token-')
-                if (!token.startsWith('mock-token-')) {
-                    validateToken(token).catch(() => {
-                        // Token invalid, clear auth
-                        clearAuth();
-                    });
-                }
+                // Validate token with backend (non-blocking)
+                validateToken(token).catch(() => {
+                    // Token invalid, clear auth
+                    clearAuth();
+                });
             } catch {
                 localStorage.removeItem('um_delivery_user');
                 localStorage.removeItem('um_delivery_token');
@@ -64,6 +63,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 headers: { Authorization: `Bearer ${token}` },
             });
             if (!response.ok) throw new Error('Invalid token');
+
+            // Refresh user data from backend to ensure we have latest fields (like driverId)
+            const data = await response.json();
+            const refreshedUser: User = {
+                id: data.id,
+                name: data.name,
+                email: data.email,
+                role: (data.role || 'student').toLowerCase() as UserRole,
+                driverId: data.driverId,
+                studentId: data.studentId,
+            };
+
+            setUser(refreshedUser);
+            localStorage.setItem('um_delivery_user', JSON.stringify(refreshedUser));
         } catch {
             throw new Error('Token validation failed');
         }
@@ -119,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         id: data.user.id,
                         name: data.user.name,
                         email: data.user.email,
-                        role: data.user.role,
+                        role: (data.user.role || 'student').toLowerCase() as UserRole,
                         driverId: data.user.driverId,
                         studentId: data.user.studentId,
                     };
@@ -250,6 +263,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     };
 
+    const register = async (endpoint: string, data: any): Promise<boolean> => {
+        setIsLoading(true);
+        try {
+            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            });
+
+            if (response.ok) {
+                const resData = await response.json();
+                const authUser: User = {
+                    id: resData.user.id,
+                    name: resData.user.name,
+                    email: resData.user.email,
+                    role: (resData.user.role || 'student').toLowerCase() as UserRole,
+                    driverId: resData.user.driverId,
+                    studentId: resData.user.studentId,
+                };
+
+                setUser(authUser);
+                localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
+                localStorage.setItem('um_delivery_token', resData.token);
+                apiClient.setToken(resData.token);
+                setIsLoading(false);
+                return true;
+            } else {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.error || errData.message || 'Registration failed');
+            }
+        } catch (error) {
+            console.error('Registration failed:', error);
+            setIsLoading(false);
+            throw error;
+        }
+    };
+
     return (
         <AuthContext.Provider
             value={{
@@ -258,6 +308,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 isAuthenticated: !!user,
                 login,
                 loginWithEmail,
+                register,
                 logout,
                 setMockUser,
             }}

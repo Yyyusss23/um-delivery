@@ -447,6 +447,7 @@ export default function SenderTrackingPage() {
                 title="Cancel Order"
                 message="Are you sure you want to cancel this order? This action cannot be undone."
                 confirmText={isCancelling ? 'Cancelling...' : 'Cancel Order'}
+                cancelText="Keep Order"
                 variant="danger"
                 onConfirm={handleCancel}
                 onCancel={() => setShowCancelDialog(false)}

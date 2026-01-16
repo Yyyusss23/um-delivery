@@ -35,7 +35,7 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; bgColor
     },
     [OrderStatus.CANCELLED]: {
         label: 'CANCELLED',
-        color: 'text-red-700',
+        color: 'text-white',
         bgColor: 'bg-status-cancelled',
     },
     [OrderStatus.FAILED]: {
