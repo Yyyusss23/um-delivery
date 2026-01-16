@@ -30,10 +30,12 @@ public class BidService {
         this.persistenceService = persistenceService;
     }
 
+    @Transactional(readOnly = true)
     public List<BidEntity> getBidsForOrder(UUID orderId) {
         return bidRepository.findByOrderId(orderId);
     }
 
+    @Transactional(readOnly = true)
     public List<BidEntity> getBidsForDriver(UUID driverId) {
         return bidRepository.findByDriverId(driverId);
     }

@@ -23,7 +23,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // Mock users for development fallback
 const MOCK_USERS: Record<string, User> = {
     admin: { id: '1', name: 'Admin User', email: 'admin@um.edu.my', role: 'admin' },
-    driver: { id: '2', name: 'Ali Driver', email: 'ali@um.edu.my', role: 'driver', driverId: 'D001' },
+    driver: { id: '2', name: 'Ali Driver', email: 'ali@um.edu.my', role: 'driver', driverId: 'DR-ALI' },
     student: { id: '3', name: 'John Student', email: 'john@siswa.um.edu.my', role: 'student', studentId: 'ST-001' },
 };
 
@@ -43,10 +43,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 apiClient.setToken(token);
 
                 // Validate token with backend (non-blocking)
-                validateToken(token).catch(() => {
-                    // Token invalid, clear auth
-                    clearAuth();
-                });
+                // Skip validation for mock tokens (they start with 'mock-token-')
+                if (!token.startsWith('mock-token-')) {
+                    validateToken(token).catch(() => {
+                        // Token invalid, clear auth
+                        clearAuth();
+                    });
+                }
             } catch {
                 localStorage.removeItem('um_delivery_user');
                 localStorage.removeItem('um_delivery_token');
@@ -93,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     email: 'osmanaminshareef40@gmail.com',
                     role: role,
                     // Add dummy ID for driver role to be safe
-                    driverId: role === 'driver' ? 'DR-OSMAN' : undefined,
+                    driverId: role === 'driver' ? 'DR-ALI' : undefined,
                 };
                 setUser(authUser);
                 localStorage.setItem('um_delivery_user', JSON.stringify(authUser));

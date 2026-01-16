@@ -28,12 +28,9 @@ export default function StudentNewOrderPage() {
     });
 
     const generateOrderCode = () => {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        let code = '';
-        for (let i = 0; i < 6; i++) {
-            code += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        return code;
+        const timestamp = Date.now().toString(36).toUpperCase();
+        const random = Math.random().toString(36).substring(2, 5).toUpperCase();
+        return `ORD-${timestamp}-${random}`;
     };
 
     const handleSubmit = async (e: React.FormEvent) => {

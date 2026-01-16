@@ -2,8 +2,10 @@ package com.umdelivery.api.controller;
 
 import com.umdelivery.api.entity.LocationEntity;
 import com.umdelivery.api.entity.OrderEntity;
+import com.umdelivery.api.entity.RatingEntity;
 import com.umdelivery.api.repository.LocationRepository;
 import com.umdelivery.api.repository.OrderRepository;
+import com.umdelivery.api.repository.RatingRepository;
 import com.umdelivery.api.service.PersistenceService;
 import com.umdelivery.core.graph.PathResult;
 import org.springframework.http.ResponseEntity;
@@ -24,13 +26,16 @@ public class OrderController {
     private final OrderRepository orderRepository;
     private final LocationRepository locationRepository;
     private final PersistenceService persistenceService;
+    private final RatingRepository ratingRepository;
 
     public OrderController(OrderRepository orderRepository,
             LocationRepository locationRepository,
-            PersistenceService persistenceService) {
+            PersistenceService persistenceService,
+            RatingRepository ratingRepository) {
         this.orderRepository = orderRepository;
         this.locationRepository = locationRepository;
         this.persistenceService = persistenceService;
+        this.ratingRepository = ratingRepository;
     }
 
     /**
@@ -289,7 +294,7 @@ public class OrderController {
 
         String driverIdStr = request.get("driverId");
         if (driverIdStr == null || driverIdStr.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "driverId is required"));
+            return ResponseEntity.badRequest().body(Map.of("message", "driverId is required"));
         }
 
         // driverId might be a String code or UUID, let service handle it
@@ -320,7 +325,7 @@ public class OrderController {
 
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -543,9 +548,15 @@ public class OrderController {
         map.put("orderCode", entity.getOrderCode());
         map.put("studentName", entity.getStudentName());
         map.put("pickupLocation", entity.getPickupLocation() != null
+                ? entity.getPickupLocation().getName()
+                : null);
+        map.put("pickupLocationCode", entity.getPickupLocation() != null
                 ? entity.getPickupLocation().getCode()
                 : null);
         map.put("deliveryLocation", entity.getDeliveryLocation() != null
+                ? entity.getDeliveryLocation().getName()
+                : null);
+        map.put("deliveryLocationCode", entity.getDeliveryLocation() != null
                 ? entity.getDeliveryLocation().getCode()
                 : null);
         map.put("priority", entity.getPriority());
@@ -560,5 +571,104 @@ public class OrderController {
         map.put("createdAt", entity.getCreatedAt());
         map.put("updatedAt", entity.getUpdatedAt());
         return map;
+    }
+
+    // ==========================================
+    // RATING ENDPOINTS
+    // ==========================================
+
+    /**
+     * POST /orders/{id}/rate - Submit a rating for an order
+     * Body: { raterType: "sender"|"driver", rating: 1-5, comment?: string }
+     */
+    @PostMapping("/{id}/rate")
+    public ResponseEntity<Map<String, Object>> rateOrder(
+            @PathVariable UUID id,
+            @RequestBody Map<String, Object> request) {
+
+        String raterType = (String) request.get("raterType");
+        Integer rating = request.get("rating") instanceof Number
+                ? ((Number) request.get("rating")).intValue()
+                : null;
+        String comment = (String) request.get("comment");
+
+        // Validation
+        if (raterType == null || (!raterType.equals("sender") && !raterType.equals("driver"))) {
+            return ResponseEntity.badRequest().body(Map.of("error", "raterType must be 'sender' or 'driver'"));
+        }
+        if (rating == null || rating < 1 || rating > 5) {
+            return ResponseEntity.badRequest().body(Map.of("error", "rating must be between 1 and 5"));
+        }
+
+        // Find order
+        Optional<OrderEntity> orderOpt = orderRepository.findById(id);
+        if (orderOpt.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "Order not found"));
+        }
+        OrderEntity order = orderOpt.get();
+
+        // Must be delivered to rate
+        if (!"delivered".equalsIgnoreCase(order.getStatus())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Order must be delivered before rating"));
+        }
+
+        // Check if already rated
+        if (ratingRepository.existsByOrderAndRaterType(order, raterType)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Order already rated by " + raterType));
+        }
+
+        // Create rating
+        RatingEntity ratingEntity = new RatingEntity();
+        ratingEntity.setOrder(order);
+        ratingEntity.setRaterType(raterType);
+        ratingEntity.setRating(rating);
+        ratingEntity.setComment(comment);
+        ratingRepository.save(ratingEntity);
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("success", true);
+        response.put("message", "Rating submitted successfully");
+        response.put("rating", Map.of(
+                "id", ratingEntity.getId(),
+                "raterType", raterType,
+                "rating", rating,
+                "comment", comment != null ? comment : ""));
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * GET /orders/{id}/ratings - Get all ratings for an order
+     */
+    @GetMapping("/{id}/ratings")
+    public ResponseEntity<Map<String, Object>> getOrderRatings(@PathVariable UUID id) {
+        Optional<OrderEntity> orderOpt = orderRepository.findById(id);
+        if (orderOpt.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "Order not found"));
+        }
+
+        List<RatingEntity> ratings = ratingRepository.findByOrderId(id);
+
+        List<Map<String, Object>> ratingsList = new ArrayList<>();
+        for (RatingEntity r : ratings) {
+            Map<String, Object> rMap = new LinkedHashMap<>();
+            rMap.put("id", r.getId());
+            rMap.put("raterType", r.getRaterType());
+            rMap.put("rating", r.getRating());
+            rMap.put("comment", r.getComment());
+            rMap.put("createdAt", r.getCreatedAt());
+            ratingsList.add(rMap);
+        }
+
+        // Also check what ratings are missing
+        boolean senderRated = ratings.stream().anyMatch(r -> "sender".equals(r.getRaterType()));
+        boolean driverRated = ratings.stream().anyMatch(r -> "driver".equals(r.getRaterType()));
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("ratings", ratingsList);
+        response.put("senderRated", senderRated);
+        response.put("driverRated", driverRated);
+
+        return ResponseEntity.ok(response);
     }
 }

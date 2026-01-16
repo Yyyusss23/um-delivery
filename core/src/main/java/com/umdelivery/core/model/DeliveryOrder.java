@@ -15,7 +15,7 @@ public class DeliveryOrder {
     private final long orderTime; // Timestamp or sequence number
     private final int priority; // 1 = urgent, 2 = normal
     private OrderStatus status;
-    private String assignedRiderId; // Rider assigned to this order
+    private String assignedDriverId; // Driver assigned to this order
 
     public DeliveryOrder(String orderId, String studentName, String pickupLocation,
             String deliveryLocation, long orderTime, int priority) {
@@ -26,7 +26,7 @@ public class DeliveryOrder {
         this.orderTime = orderTime;
         this.priority = priority;
         this.status = OrderStatus.PENDING;
-        this.assignedRiderId = null;
+        this.assignedDriverId = null;
     }
 
     // Getters
@@ -58,8 +58,8 @@ public class DeliveryOrder {
         return status;
     }
 
-    public String getAssignedRiderId() {
-        return assignedRiderId;
+    public String getAssignedDriverId() {
+        return assignedDriverId;
     }
 
     // Setters
@@ -67,14 +67,14 @@ public class DeliveryOrder {
         this.status = status;
     }
 
-    public void setAssignedRiderId(String riderId) {
-        this.assignedRiderId = riderId;
+    public void setAssignedDriverId(String driverId) {
+        this.assignedDriverId = driverId;
     }
 
     @Override
     public String toString() {
-        return String.format("Order[%s] %s: %s -> %s | Priority: %d | Status: %s | Rider: %s",
+        return String.format("Order[%s] %s: %s -> %s | Priority: %d | Status: %s | Driver: %s",
                 orderId, studentName, pickupLocation, deliveryLocation,
-                priority, status, assignedRiderId == null ? "N/A" : assignedRiderId);
+                priority, status, assignedDriverId == null ? "N/A" : assignedDriverId);
     }
 }

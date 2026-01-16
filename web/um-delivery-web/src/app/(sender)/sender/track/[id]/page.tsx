@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api';
 import { StatusBadge } from '@/components/ui/Badges';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, ConfirmDialog } from '@/components/states/UIStates';
+import { RatingStars } from '@/components/ui/RatingStars';
 import { showToast } from '@/lib/hooks';
 import { cn, formatTime, formatRelativeTime } from '@/lib/utils';
 import { MapPin, Clock, User, Phone, MessageSquare, RefreshCw, ArrowLeft, Check } from 'lucide-react';
@@ -121,6 +122,12 @@ export default function SenderTrackingPage() {
     const [showCancelDialog, setShowCancelDialog] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
 
+    // Rating state
+    const [senderHasRated, setSenderHasRated] = useState(false);
+    const [ratingValue, setRatingValue] = useState(0);
+    const [ratingComment, setRatingComment] = useState('');
+    const [isSubmittingRating, setIsSubmittingRating] = useState(false);
+
     const fetchTracking = useCallback(async () => {
         try {
             setError(null);
@@ -151,6 +158,15 @@ export default function SenderTrackingPage() {
         return () => clearInterval(interval);
     }, [fetchTracking]);
 
+    // Check if sender has already rated this order
+    useEffect(() => {
+        if (track?.status === OrderStatus.DELIVERED) {
+            apiClient.getOrderRatings(orderId).then(res => {
+                setSenderHasRated(res.senderRated);
+            }).catch(console.error);
+        }
+    }, [orderId, track?.status]);
+
     // Handle cancel
     const handleCancel = async () => {
         setIsCancelling(true);
@@ -164,6 +180,25 @@ export default function SenderTrackingPage() {
             console.error(err);
         } finally {
             setIsCancelling(false);
+        }
+    };
+
+    // Handle rating submission
+    const handleSubmitRating = async () => {
+        if (ratingValue === 0) {
+            showToast('error', 'Please select a rating');
+            return;
+        }
+        setIsSubmittingRating(true);
+        try {
+            await apiClient.submitRating(orderId, 'sender', ratingValue, ratingComment);
+            showToast('success', 'Thank you for your rating!');
+            setSenderHasRated(true);
+        } catch (err) {
+            showToast('error', 'Failed to submit rating');
+            console.error(err);
+        } finally {
+            setIsSubmittingRating(false);
         }
     };
 
@@ -226,6 +261,48 @@ export default function SenderTrackingPage() {
                     </div>
                     <h2 className="text-xl font-bold text-emerald-800">Delivered!</h2>
                     <p className="text-emerald-600 text-sm mt-1">Your order has been delivered</p>
+                </div>
+            )}
+
+            {/* Rating Section - Shows when delivered and not yet rated */}
+            {isDelivered && !senderHasRated && (
+                <div className="bg-white border-b border-slate-200 px-4 py-6">
+                    <div className="max-w-md mx-auto text-center">
+                        <h3 className="text-lg font-semibold text-slate-900 mb-2">Rate Your Driver</h3>
+                        <p className="text-sm text-slate-500 mb-4">How was your delivery experience?</p>
+
+                        <div className="flex justify-center mb-4">
+                            <RatingStars
+                                value={ratingValue}
+                                onChange={setRatingValue}
+                                size="lg"
+                                showValue={false}
+                            />
+                        </div>
+
+                        <textarea
+                            value={ratingComment}
+                            onChange={(e) => setRatingComment(e.target.value)}
+                            placeholder="Add a comment (optional)"
+                            className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none mb-4"
+                            rows={2}
+                        />
+
+                        <Button
+                            onClick={handleSubmitRating}
+                            disabled={isSubmittingRating || ratingValue === 0}
+                            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white"
+                        >
+                            {isSubmittingRating ? 'Submitting...' : 'Submit Rating'}
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {/* Thank you message if already rated */}
+            {isDelivered && senderHasRated && (
+                <div className="bg-indigo-50 border-b border-indigo-100 px-4 py-4 text-center">
+                    <p className="text-indigo-700 font-medium">✓ Thank you for rating your driver!</p>
                 </div>
             )}
 

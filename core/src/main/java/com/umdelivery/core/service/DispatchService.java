@@ -71,11 +71,13 @@ public class DispatchService {
         }
 
         // Update order status
+        order.setAssignedDriverId(driverId);
         order.setStatus(OrderStatus.ASSIGNED);
-        order.setAssignedRiderId(driverId);
 
         // Update driver status
-        driver.setStatus(DriverStatus.DELIVERING);
+        driver.setStatus(DriverStatus.BUSY);
+        driver.setCurrentLoad(driver.getCurrentLoad() + 1);
+        // ... (Path calculation would be here if extended)
 
         System.out.println("\n=== Order Assigned Successfully ===");
         System.out.println("Order: " + orderId + " assigned to Driver: " + driverId);
@@ -98,13 +100,17 @@ public class DispatchService {
             return false;
         }
 
-        String driverId = order.getAssignedRiderId();
+        String driverId = order.getAssignedDriverId();
         if (driverId != null) {
             Driver driver = driverStore.getDriverById(driverId);
             if (driver != null) {
                 // Update driver location to delivery location
                 driver.setCurrentLocationNode(order.getDeliveryLocation());
-                driver.setStatus(DriverStatus.AVAILABLE);
+                if (driver.getCurrentLoad() > 0)
+                    driver.setCurrentLoad(driver.getCurrentLoad() - 1);
+
+                if (driver.getCurrentLoad() == 0)
+                    driver.setStatus(DriverStatus.AVAILABLE);
             }
         }
 
@@ -132,13 +138,17 @@ public class DispatchService {
         }
 
         // If order was assigned, free up the driver
-        String driverId = order.getAssignedRiderId();
+        String driverId = order.getAssignedDriverId();
         if (driverId != null) {
             Driver driver = driverStore.getDriverById(driverId);
             if (driver != null) {
-                driver.setStatus(DriverStatus.AVAILABLE);
+                if (driver.getCurrentLoad() > 0)
+                    driver.setCurrentLoad(driver.getCurrentLoad() - 1);
+
+                if (driver.getCurrentLoad() == 0)
+                    driver.setStatus(DriverStatus.AVAILABLE);
             }
-            order.setAssignedRiderId(null);
+            order.setAssignedDriverId(null);
         }
 
         order.setStatus(OrderStatus.CANCELLED);

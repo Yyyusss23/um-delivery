@@ -229,7 +229,21 @@ public class AuthController {
             return ResponseEntity.badRequest().body(error);
         }
 
-        Map<String, Object> user = DEMO_USERS.get(email);
+        Map<String, Object> user = new HashMap<>(DEMO_USERS.get(email));
+
+        // CRITICAL: Link Rider Demo Login to the Real Database Driver (DR-ALI)
+        if ("rider".equalsIgnoreCase(role) || "driver".equalsIgnoreCase(role)) {
+            com.umdelivery.api.entity.DriverEntity realDriver = driverRepository.findByDriverCode("DR-ALI")
+                    .orElse(driverRepository.findByEmail("ali@driver.com").orElse(null));
+
+            if (realDriver != null) {
+                user.put("id", realDriver.getId().toString()); // Use Real UUID
+                user.put("driverId", realDriver.getDriverCode());
+                user.put("name", realDriver.getName());
+                user.put("email", realDriver.getEmail());
+            }
+        }
+
         String token = UUID.randomUUID().toString();
         TOKENS.put(token, user);
 
@@ -238,6 +252,16 @@ public class AuthController {
         userResponse.put("email", user.get("email"));
         userResponse.put("name", user.get("name"));
         userResponse.put("role", user.get("role"));
+
+        if (user.containsKey("driverId")) {
+            userResponse.put("driverId", user.get("driverId"));
+        }
+        if (user.containsKey("riderId")) {
+            userResponse.put("driverId", user.get("riderId"));
+        }
+        if (user.containsKey("studentId")) {
+            userResponse.put("studentId", user.get("studentId"));
+        }
 
         Map<String, Object> response = new HashMap<>();
         response.put("user", userResponse);

@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 /**
  * JPA entity for dispatch events (audit trail).
  */
@@ -27,6 +30,7 @@ public class DispatchEventEntity {
     private String eventType;
 
     @Column(name = "path_json", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
     private String pathJson;
 
     @Column(name = "total_distance_m")

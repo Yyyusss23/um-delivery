@@ -333,6 +333,30 @@ class ApiClient {
     async getDriverPerformance(): Promise<any[]> {
         return this.request<any[]>('/stats/performance');
     }
+
+    // ==========================================
+    // Ratings
+    // ==========================================
+
+    async submitRating(
+        orderId: string,
+        raterType: 'sender' | 'driver',
+        rating: number,
+        comment?: string
+    ): Promise<{ success: boolean; rating: any }> {
+        return this.request(`/orders/${orderId}/rate`, {
+            method: 'POST',
+            body: JSON.stringify({ raterType, rating, comment }),
+        });
+    }
+
+    async getOrderRatings(orderId: string): Promise<{
+        ratings: any[];
+        senderRated: boolean;
+        driverRated: boolean;
+    }> {
+        return this.request(`/orders/${orderId}/ratings`);
+    }
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);

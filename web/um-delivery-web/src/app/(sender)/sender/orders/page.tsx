@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { apiClient } from '@/lib/api';
 import { Order, OrderStatus, Bid } from '@/lib/types';
 import { usePolling, toast } from '@/lib/hooks';
-import { Package, MapPin, Clock, ArrowRight, Plus, X, Gavel, Loader2, User } from 'lucide-react';
+import { Package, MapPin, Clock, ArrowRight, Plus, X, Inbox, Loader2, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, EmptyState, ConfirmDialog } from '@/components/states/UIStates';
 import { useState } from 'react';
@@ -81,7 +81,7 @@ export default function SenderOrdersPage() {
             setViewBidsOrderId(null);
             refetch(); // Refresh orders to show updated status
         } catch (err) {
-            toast.error('Failed to accept bid');
+            toast.error(err instanceof Error ? err.message : 'Failed to accept bid');
         } finally {
             setAcceptingBidId(null);
         }
@@ -178,7 +178,7 @@ export default function SenderOrdersPage() {
                                             onClick={() => handleViewBids(order.id)}
                                             className="text-indigo-600 bg-indigo-50 border-indigo-200 hover:bg-indigo-100"
                                         >
-                                            <Gavel className="h-4 w-4 mr-1" />
+                                            <Inbox className="h-4 w-4 mr-1" />
                                             View Bids
                                         </Button>
                                     )}
@@ -231,22 +231,27 @@ export default function SenderOrdersPage() {
             />
 
             <Dialog open={!!viewBidsOrderId} onOpenChange={(open) => !open && setViewBidsOrderId(null)}>
-                <DialogContent>
+                <DialogContent className="bg-white sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Bids for Order</DialogTitle>
-                        <DialogDescription>
-                            Review bids from drivers. Accepting a bid will assign the driver.
+                        <DialogTitle className="text-xl font-semibold text-slate-900">Bids for Order</DialogTitle>
+                        <DialogDescription className="text-slate-500">
+                            Review delivery offers from drivers.
                         </DialogDescription>
                     </DialogHeader>
 
                     {loadingBids ? (
-                        <div className="flex justify-center py-8">
+                        <div className="flex justify-center py-12">
                             <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
                         </div>
                     ) : bids.length === 0 ? (
-                        <div className="text-center py-8 text-slate-500">
-                            <Gavel className="h-10 w-10 mx-auto mb-2 text-slate-300" />
-                            <p>No bids placed yet.</p>
+                        <div className="flex flex-col items-center justify-center py-12 text-center">
+                            <div className="h-16 w-16 rounded-full bg-slate-50 flex items-center justify-center mb-4">
+                                <Inbox className="h-8 w-8 text-slate-400" />
+                            </div>
+                            <h3 className="text-lg font-medium text-slate-900 mb-1">No bids yet</h3>
+                            <p className="text-sm text-slate-500 max-w-xs">
+                                Drivers haven't placed any bids on this order yet. Check back later or notify drivers.
+                            </p>
                         </div>
                     ) : (
                         <div className="space-y-3 mt-4">

@@ -32,92 +32,133 @@ public class PersistenceService {
     private final DriverRepository driverRepository;
     private final OrderRepository orderRepository;
     private final DispatchEventRepository dispatchEventRepository;
+    private final RatingRepository ratingRepository;
     private final ObjectMapper objectMapper;
 
     // Analytics Methods
 
+    // Analytics Methods using Custom Data Structures internally
+
     public List<java.util.Map<String, Object>> getRevenueStats() {
-        List<java.util.Map<String, Object>> revenueData = new ArrayList<>();
-        // Mock data for now as we don't have real payments
-        // In reality, we'd query orderRepository.findAll() where status='delivered'
-        // and group by date.
+        com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> revenueData = new com.umdelivery.core.ds.MyArrayList<>();
+
         String[] days = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
         for (String day : days) {
-            java.util.Map<String, Object> entry = new java.util.HashMap<>();
+            com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
             entry.put("name", day);
             entry.put("revenue", (int) (Math.random() * 500) + 100);
             revenueData.add(entry);
         }
-        return revenueData;
+
+        // Convert to standard List<Map> for Spring Boot JSON serialization
+        List<java.util.Map<String, Object>> result = new ArrayList<>();
+        for (com.umdelivery.core.ds.MyHashMap<String, Object> myMap : revenueData) {
+            java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
+            for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
+                javaMap.put(e.getKey(), e.getValue());
+            }
+            result.add(javaMap);
+        }
+        return result;
     }
 
     public List<java.util.Map<String, Object>> getActivityStats() {
-        List<java.util.Map<String, Object>> activityData = new ArrayList<>();
-        // Hourly distribution (Mock)
+        com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> activityData = new com.umdelivery.core.ds.MyArrayList<>();
+
         for (int i = 0; i < 24; i++) {
-            java.util.Map<String, Object> entry = new java.util.HashMap<>();
+            com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
             entry.put("hour", String.format("%02d:00", i));
             entry.put("orders", (int) (Math.random() * 50));
             activityData.add(entry);
         }
-        return activityData;
+
+        List<java.util.Map<String, Object>> result = new ArrayList<>();
+        for (com.umdelivery.core.ds.MyHashMap<String, Object> myMap : activityData) {
+            java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
+            for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
+                javaMap.put(e.getKey(), e.getValue());
+            }
+            result.add(javaMap);
+        }
+        return result;
     }
 
     public List<java.util.Map<String, Object>> getDriverPerformance() {
-        List<java.util.Map<String, Object>> performanceData = new ArrayList<>();
+        com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> performanceData = new com.umdelivery.core.ds.MyArrayList<>();
+
         for (DriverEntity driver : driverRepository.findAll()) {
-            java.util.Map<String, Object> entry = new java.util.HashMap<>();
+            com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
             entry.put("name", driver.getName());
 
             // Real delivery count
             long deliveredCount = orderRepository.countByAssignedDriverAndStatus(driver, "delivered");
             entry.put("deliveries", (int) deliveredCount);
 
-            // Deterministic mock rating based on name hash (stable across reloads)
-            // Range 4.0 - 5.0
-            double rating = 4.0 + (Math.abs(driver.getName().hashCode()) % 10) / 10.0;
-            entry.put("rating", Math.round(rating * 10) / 10.0);
+            // Real rating from database (ratings from senders)
+            Double avgRating = ratingRepository.getAverageRatingForDriver(driver.getId());
+            if (avgRating != null) {
+                entry.put("rating", Math.round(avgRating * 10) / 10.0);
+            } else {
+                // Default rating if no ratings yet
+                entry.put("rating", 4.2);
+            }
 
             entry.put("status", driver.getStatus());
             performanceData.add(entry);
         }
-        return performanceData;
+
+        List<java.util.Map<String, Object>> result = new ArrayList<>();
+        for (com.umdelivery.core.ds.MyHashMap<String, Object> myMap : performanceData) {
+            java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
+            for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
+                javaMap.put(e.getKey(), e.getValue());
+            }
+            result.add(javaMap);
+        }
+        return result;
     }
 
     public java.util.Map<String, Object> getSummaryStats() {
-        java.util.Map<String, Object> stats = new java.util.HashMap<>();
+        com.umdelivery.core.ds.MyHashMap<String, Object> stats = new com.umdelivery.core.ds.MyHashMap<>();
 
         // Order counts
-        java.util.Map<String, Object> orderStats = new java.util.HashMap<>();
-        orderStats.put("total", orderRepository.count());
-        long pending = orderRepository.countByStatus("pending");
-        orderStats.put("pending", pending);
+        com.umdelivery.core.ds.MyHashMap<String, Object> orderStats = new com.umdelivery.core.ds.MyHashMap<>();
 
-        // Fix: Query urgent pending specifically (Priority 1)
-        long urgent = orderRepository.countByPriorityAndStatus(1, "pending");
-        orderStats.put("urgentPending", urgent);
-
+        // Manual access to repository required standard longs
+        long totalOrders = orderRepository.count();
+        orderStats.put("total", totalOrders);
+        orderStats.put("pending", orderRepository.countByStatus("pending"));
+        orderStats.put("urgentPending", orderRepository.countByPriorityAndStatus(1, "pending"));
         orderStats.put("assigned", orderRepository.countByStatus("assigned"));
         orderStats.put("delivering", orderRepository.countByStatus("delivering"));
         orderStats.put("delivered", orderRepository.countByStatus("delivered"));
         orderStats.put("cancelled", orderRepository.countByStatus("cancelled"));
-        stats.put("orders", orderStats);
+
+        stats.put("orders", convertMyMapToJavaMap(orderStats)); // Recursive? No just nesting map
 
         // Drivers
-        java.util.Map<String, Object> driverStats = new java.util.HashMap<>();
+        com.umdelivery.core.ds.MyHashMap<String, Object> driverStats = new com.umdelivery.core.ds.MyHashMap<>();
         driverStats.put("total", driverRepository.count());
         long active = driverRepository.countByStatus("available") + driverRepository.countByStatus("delivering");
         driverStats.put("active", active);
         driverStats.put("available", driverRepository.countByStatus("available"));
-
-        // Add Pending Drivers count for Admin Notification
         driverStats.put("pending", driverRepository.countByAccountStatus("pending"));
 
-        stats.put("drivers", driverStats);
+        stats.put("drivers", convertMyMapToJavaMap(driverStats));
 
         stats.put("locations", locationRepository.count());
 
-        return stats;
+        return convertMyMapToJavaMap(stats);
+    }
+
+    // Helper to bridge Custom DS to Java Collections for simple JSON output
+    private java.util.Map<String, Object> convertMyMapToJavaMap(
+            com.umdelivery.core.ds.MyHashMap<String, Object> myMap) {
+        java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
+        for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
+            javaMap.put(e.getKey(), e.getValue());
+        }
+        return javaMap;
     }
 
     public PersistenceService(
@@ -126,12 +167,14 @@ public class PersistenceService {
             DriverRepository driverRepository,
             OrderRepository orderRepository,
             DispatchEventRepository dispatchEventRepository,
+            RatingRepository ratingRepository,
             ObjectMapper objectMapper) {
         this.locationRepository = locationRepository;
         this.routeRepository = routeRepository;
         this.driverRepository = driverRepository;
         this.orderRepository = orderRepository;
         this.dispatchEventRepository = dispatchEventRepository;
+        this.ratingRepository = ratingRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -400,7 +443,7 @@ public class PersistenceService {
                 entity.getPriority());
         order.setStatus(mapStatus(entity.getStatus()));
         if (entity.getAssignedDriver() != null) {
-            order.setAssignedRiderId(entity.getAssignedDriver().getDriverCode());
+            order.setAssignedDriverId(entity.getAssignedDriver().getDriverCode());
         }
         return order;
     }

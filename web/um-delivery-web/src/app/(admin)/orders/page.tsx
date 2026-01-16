@@ -1,6 +1,6 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Order, OrderStatus } from '@/lib/types';
@@ -34,6 +34,7 @@ type StatusFilter = 'all' | OrderStatus;
 // ==========================================
 
 export default function OrdersPage() {
+    const router = useRouter();
     const [orders, setOrders] = useState<Order[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -294,8 +295,8 @@ export default function OrdersPage() {
                         orders={filteredOrders}
                         density={density}
                         onSelect={(order) => {
-                            // Navigate to order detail
-                            window.location.href = `/orders/${order.id}`;
+                            // Navigate to order detail (client-side to preserve auth)
+                            router.push(`/orders/${order.id}`);
                         }}
                         onCancel={(order) => setCancelOrder(order)}
                     />

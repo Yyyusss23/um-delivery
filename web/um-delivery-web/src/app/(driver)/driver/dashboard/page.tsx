@@ -475,24 +475,24 @@ export default function DriverDashboardPage() {
                                         </div>
                                     </CardHeader>
                                     <CardContent className="space-y-4 pl-5 pb-4 cursor-pointer" onClick={() => openViewDialog(order)}>
-                                        <div className="space-y-2 text-sm">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex items-center gap-2 text-slate-600">
-                                                    <div className="w-2 h-2 rounded-full bg-slate-400" />
-                                                    {order.pickupLocationCode}
+                                        <div className="space-y-2 text-sm bg-slate-50 p-3 rounded-lg border border-slate-100">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 text-slate-700 overflow-hidden">
+                                                    <div className="w-2 h-2 min-w-2 rounded-full bg-slate-400" />
+                                                    <span className="truncate font-medium" title={order.pickupLocation}>{order.pickupLocation}</span>
                                                 </div>
-                                                <ArrowRight className="w-3 h-3 text-slate-300" />
-                                                <div className="flex items-center gap-2 text-slate-900 font-medium">
-                                                    <MapPin className="w-3 h-3 text-red-500" />
-                                                    {order.deliveryLocationCode}
+                                                <ArrowRight className="w-3 h-3 min-w-3 text-slate-300 shrink-0" />
+                                                <div className="flex items-center gap-2 text-slate-900 overflow-hidden justify-end">
+                                                    <MapPin className="w-3 h-3 min-w-3 text-indigo-500" />
+                                                    <span className="truncate font-bold" title={order.deliveryLocation}>{order.deliveryLocation}</span>
                                                 </div>
                                             </div>
                                         </div>
 
                                         <div className="flex gap-2 pt-2">
                                             <Button
-                                                className="flex-1 font-semibold bg-indigo-600 hover:bg-indigo-700"
-                                                onClick={() => handleAccept(order)}
+                                                className="flex-1 font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+                                                onClick={(e) => { e.stopPropagation(); handleAccept(order); }}
                                                 disabled={acceptingId === order.id || biddingId === order.id || !!currentOrder}
                                             >
                                                 {acceptingId === order.id ? (
@@ -501,8 +501,8 @@ export default function DriverDashboardPage() {
                                             </Button>
                                             <Button
                                                 variant="outline"
-                                                className="flex-1"
-                                                onClick={() => openBidDialog(order)}
+                                                className="flex-1 border-slate-300 hover:bg-slate-50 text-slate-700"
+                                                onClick={(e) => { e.stopPropagation(); openBidDialog(order); }}
                                                 disabled={acceptingId === order.id || biddingId === order.id}
                                             >
                                                 <Gavel className="mr-2 h-4 w-4" />
@@ -510,26 +510,6 @@ export default function DriverDashboardPage() {
                                             </Button>
                                         </div>
                                     </CardContent>
-                                    <div className="px-5 pb-4 flex gap-2">
-                                        <Button
-                                            className="flex-1 font-semibold bg-indigo-600 hover:bg-indigo-700"
-                                            onClick={(e) => { e.stopPropagation(); handleAccept(order); }}
-                                            disabled={acceptingId === order.id || biddingId === order.id || !!currentOrder}
-                                        >
-                                            {acceptingId === order.id ? (
-                                                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Accepting...</>
-                                            ) : 'Accept'}
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            className="flex-1"
-                                            onClick={(e) => { e.stopPropagation(); openBidDialog(order); }}
-                                            disabled={acceptingId === order.id || biddingId === order.id}
-                                        >
-                                            <Gavel className="mr-2 h-4 w-4" />
-                                            Bid
-                                        </Button>
-                                    </div>
                                 </Card>
                             ))}
                         </div>

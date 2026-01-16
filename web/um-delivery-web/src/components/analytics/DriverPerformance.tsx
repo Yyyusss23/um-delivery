@@ -5,6 +5,7 @@ import { apiClient } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Trophy, Star, TrendingUp } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import Link from 'next/link';
 
 export function DriverPerformance() {
     const [drivers, setDrivers] = useState<any[]>([]);
@@ -40,7 +41,7 @@ export function DriverPerformance() {
                         <p className="text-sm text-slate-500">Performance Leaderboard</p>
                     </div>
                 </div>
-                <button className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">View All</button>
+                <Link href="/drivers" className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">View All</Link>
             </div>
 
             <div className="space-y-4">

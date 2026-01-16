@@ -9,8 +9,9 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyHashMap.Entry;
+import com.umdelivery.core.ds.MyLinkedList;
 
 @Configuration
 public class DatabaseSeeder {
@@ -18,28 +19,26 @@ public class DatabaseSeeder {
         @Bean
         CommandLineRunner initDatabase(LocationRepository locationRepository, RouteRepository routeRepository,
                         com.umdelivery.api.repository.OrderRepository orderRepository,
-                        com.umdelivery.api.repository.DriverRepository driverRepository) {
+                        com.umdelivery.api.repository.DriverRepository driverRepository,
+                        com.umdelivery.api.repository.BidRepository bidRepository,
+                        com.umdelivery.api.repository.DispatchEventRepository dispatchEventRepository) {
                 return args -> {
-                        // Check if DB is empty to avoid duplicates on restart
                         // Check if DB is empty to avoid duplicates on restart
                         // if (locationRepository.count() > 0) {
                         // return;
                         // }
 
-                        // Actually, to avoid duplicates on every run without dropping, we should check
-                        // per item or just simple check.
-                        // For this fix, let's just clear the repo first if we want fresh data, OR
-                        // checks properly.
-                        // But 'locationRepository.save' updates if ID exists. Here we don't set IDs, we
-                        // let UUID generate.
-                        // So we will get duplicates if we don't clear.
-
-                        // FK Constraint: Must delete orders first because they reference locations and
-                        // drivers
+                        // FK Constraint: Must delete child tables first
+                        bidRepository.deleteAll();
+                        dispatchEventRepository.deleteAll();
                         orderRepository.deleteAll();
-                        routeRepository.deleteAll();
-                        locationRepository.deleteAll(); // FORCE RESET for this fix
+
+                        // Drivers and Routes depend on Locations
+                        // Dispatch/Orders depend on Drivers
                         driverRepository.deleteAll();
+                        routeRepository.deleteAll();
+
+                        locationRepository.deleteAll(); // FORCE RESET for this fix
 
                         System.out.println("Seeding database with DETAILED UM Campus locations...");
 
@@ -52,14 +51,14 @@ public class DatabaseSeeder {
                         // testDriver.setLicenseNumber("D12345678"); // Removed: Not in Entity
                         testDriver.setPlateNumber("WWA 1234");
                         testDriver.setVehicleType("motorcycle");
-                        testDriver.setStatus("active");
+                        testDriver.setStatus("available");
                         testDriver.setAccountStatus("active");
                         testDriver.setDriverCode("DR-ALI"); // Fixed code we can target
                         testDriver.setPassword("password"); // In real app, hash this
                         driverRepository.save(testDriver);
 
                         // Helper map to build routes later
-                        Map<String, LocationEntity> locs = new HashMap<>();
+                        MyHashMap<String, LocationEntity> locs = new MyHashMap<>();
 
                         // ==========================================
                         // RESIDENTIAL COLLEGES (Verified Coordinates V2)
@@ -203,7 +202,11 @@ public class DatabaseSeeder {
                         createRoute(routeRepository, locs.get("fsktm_main"), locs.get("fac_sains"), 400);
 
                         // Connect Cafes to their Blocks
-                        locs.forEach((k, v) -> {
+                        // Connect Cafes to their Blocks
+                        for (Entry<String, LocationEntity> entry : locs.entrySet()) { // MyLinkedList implements
+                                                                                      // Iterable
+                                String k = entry.getKey();
+                                LocationEntity v = entry.getValue();
                                 if (k.endsWith("_cafe")) {
                                         // Try to find matching main block
                                         String prefix = k.replace("_cafe", "");
@@ -217,11 +220,14 @@ public class DatabaseSeeder {
                                                 createRoute(routeRepository, v, main, 50); // 50m walk
                                         }
                                 }
-                        });
+                        }
 
                         // Connect distant KKs
                         createRoute(routeRepository, locs.get("kk9_main"), locs.get("kk13_blk_a"), 400);
                         createRoute(routeRepository, locs.get("kk13_blk_a"), locs.get("fsktm_main"), 1200); // Far path
+
+                        // Bridge Route to connect Clusters (Science to Engineering)
+                        createRoute(routeRepository, locs.get("fac_sains"), locs.get("fac_kejuruteraan"), 600);
 
                         // ==========================================
                         // MOCK ORDERS
@@ -239,6 +245,10 @@ public class DatabaseSeeder {
                                         locs.get("kk12_main"), "pending", null, 6.00); // Unassigned
                         createOrder(orderRepository, "ORD-005", "Kumar Gym", locs.get("ctr_sukan"),
                                         locs.get("kk10_main"), "pending", null, 4.50);
+
+                        // Assign Driver to a location (FSKTM) to enable pathfinding
+                        testDriver.setCurrentLocation(locs.get("fsktm_main"));
+                        driverRepository.save(testDriver);
 
                         System.out.println("Database seeding completed with " + locs.size() + " locations.");
                 };
@@ -264,7 +274,7 @@ public class DatabaseSeeder {
                 repo.save(order);
         }
 
-        private void createLocation(Map<String, LocationEntity> map, LocationRepository repo,
+        private void createLocation(MyHashMap<String, LocationEntity> map, LocationRepository repo,
                         String code, String name, String type, double lat, double lng) {
                 LocationEntity loc = new LocationEntity();
                 loc.setCode(code);
@@ -279,18 +289,25 @@ public class DatabaseSeeder {
                 if (from == null || to == null)
                         return;
 
-                // Create A -> B
+                // Check if connection exists (in either direction) to satisfy unique constraint
+                // "routes_unique_undirected"
+                boolean exists = repo.findByFromLocationIdAndToLocationId(from.getId(), to.getId()).isPresent()
+                                || repo.findByFromLocationIdAndToLocationId(to.getId(), from.getId()).isPresent();
+
+                if (exists) {
+                        return;
+                }
+
+                // Create A -> B (Graph builder must handle bidirectionality if needed)
                 RouteEntity route = new RouteEntity();
                 route.setFromLocation(from);
                 route.setToLocation(to);
                 route.setDistanceM(distance);
                 repo.save(route);
 
-                // Create B -> A (Bidirectional)
-                RouteEntity reverse = new RouteEntity();
-                reverse.setFromLocation(to);
-                reverse.setToLocation(from);
-                reverse.setDistanceM(distance);
-                repo.save(reverse);
+                // Do NOT save reverse route (B -> A) as it violates the unique constraint on
+                // (LEAST(from, to), GREATEST(from, to))
+                // The graph builder logic will need to ensure connectivity is bidirectional if
+                // required.
         }
 }

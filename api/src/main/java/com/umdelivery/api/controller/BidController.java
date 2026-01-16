@@ -18,11 +18,18 @@ public class BidController {
     }
 
     @GetMapping("/order/{orderId}")
-    public ResponseEntity<List<Map<String, Object>>> getBidsForOrder(@PathVariable UUID orderId) {
+    public ResponseEntity<List<Map<String, Object>>> getBidsForOrder(@PathVariable("orderId") UUID orderId) {
+        System.out.println("DEBUG: getBidsForOrder called with " + orderId);
         List<BidEntity> bids = bidService.getBidsForOrder(orderId);
+        System.out.println("DEBUG: Found " + bids.size() + " bids");
         List<Map<String, Object>> response = new ArrayList<>();
         for (BidEntity bid : bids) {
-            response.add(bidToMap(bid));
+            try {
+                response.add(bidToMap(bid));
+            } catch (Exception e) {
+                System.out.println("DEBUG: Error mapping bid " + bid.getId() + ": " + e.getMessage());
+                e.printStackTrace();
+            }
         }
         return ResponseEntity.ok(response);
     }
@@ -46,27 +53,27 @@ public class BidController {
             BidEntity bid = bidService.placeBid(orderId, driverIdentifier, amount);
             return ResponseEntity.ok(bidToMap(bid));
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
     @PostMapping("/{bidId}/accept")
-    public ResponseEntity<Map<String, Object>> acceptBid(@PathVariable UUID bidId) {
+    public ResponseEntity<Map<String, Object>> acceptBid(@PathVariable("bidId") UUID bidId) {
         try {
             BidEntity bid = bidService.acceptBid(bidId);
             return ResponseEntity.ok(bidToMap(bid));
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
     @PostMapping("/{bidId}/reject")
-    public ResponseEntity<Map<String, Object>> rejectBid(@PathVariable UUID bidId) {
+    public ResponseEntity<Map<String, Object>> rejectBid(@PathVariable("bidId") UUID bidId) {
         try {
             BidEntity bid = bidService.rejectBid(bidId);
             return ResponseEntity.ok(bidToMap(bid));
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
