@@ -2,7 +2,7 @@ package com.umdelivery.core.service;
 
 import com.umdelivery.core.graph.CampusGraph;
 import com.umdelivery.core.model.DeliveryOrder;
-import com.umdelivery.core.model.OrderStatus;
+
 import com.umdelivery.core.ds.MyLinkedList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
@@ -31,7 +31,7 @@ public class RouteOptimizerTest {
         graph.addRoute("A", "D", 10);
         graph.addRoute("D", "A", 10);
 
-        RouteOptimizer optimizer = new RouteOptimizer(graph);
+        new RouteOptimizer(graph);
 
         // ...
     }

@@ -10,7 +10,7 @@ import org.springframework.http.MediaType;
 
 import java.util.UUID;
 
-import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -72,6 +72,6 @@ public class OrderControllerSecurityTest extends BaseIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk()) // Implementation change: Filters data (returns 200) instead of blocking
                                             // (403)
-                .andExpect(jsonPath("$.orders", hasSize(0))); // Verify no data is leaked
+                .andExpect(jsonPath("$.orders", empty())); // Verify no data is leaked
     }
 }

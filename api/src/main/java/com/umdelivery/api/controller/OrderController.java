@@ -29,7 +29,7 @@ public class OrderController {
     private final PersistenceService persistenceService;
     private final RatingRepository ratingRepository;
     private final com.umdelivery.api.service.BidService bidService;
-    private final com.umdelivery.api.repository.DriverRepository driverRepository;
+
     private final com.umdelivery.api.repository.UserRepository userRepository;
     private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
@@ -38,7 +38,7 @@ public class OrderController {
             PersistenceService persistenceService,
             RatingRepository ratingRepository,
             com.umdelivery.api.service.BidService bidService,
-            com.umdelivery.api.repository.DriverRepository driverRepository,
+            com.umdelivery.api.service.BidService bidService,
             com.umdelivery.api.repository.UserRepository userRepository,
             org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate) {
         this.orderRepository = orderRepository;
@@ -46,7 +46,7 @@ public class OrderController {
         this.persistenceService = persistenceService;
         this.ratingRepository = ratingRepository;
         this.bidService = bidService;
-        this.driverRepository = driverRepository;
+
         this.userRepository = userRepository;
         this.messagingTemplate = messagingTemplate;
     }
@@ -478,9 +478,9 @@ public class OrderController {
 
             String nextStatus;
             if (isDriverBusy) {
-                nextStatus = "picked_up"; // Queue it
+                // Queue it
             } else {
-                nextStatus = "delivering"; // Auto-start
+                // Auto-start
             }
 
             // Broadcast Update
