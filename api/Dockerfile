@@ -16,7 +16,7 @@ RUN mvn clean package -DskipTests
 # Run stage
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY --from=build /app/api/target/*.jar app.jar
+COPY --from=build /app/api/target/api-1.0.0.jar app.jar
 
 # Render sets PORT env variable. We map it to server.port
 ENV SERVER_PORT=${PORT:-8080}
