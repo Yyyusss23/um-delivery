@@ -16,6 +16,7 @@ import Link from 'next/link';
 type OrderFilter = 'active' | 'completed';
 
 import { useAuth } from '@/components/auth/AuthProvider';
+import { useWebSocket } from '@/hooks/useWebSocket';
 
 export default function DriverOrdersPage() {
     const { user } = useAuth();
@@ -35,11 +36,19 @@ export default function DriverOrdersPage() {
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [user?.driverId]);
+
+    // WebSocket Integration for Real-time Updates
+    useWebSocket((message) => {
+        console.log('Order update received:', message);
+        // Refresh list when any order update occurs
+        fetchOrders();
+    });
 
     useEffect(() => {
         fetchOrders();
-        const interval = setInterval(fetchOrders, 10000);
+        // Keep polling as backup
+        const interval = setInterval(fetchOrders, 30000); // Relaxed polling to 30s
         return () => clearInterval(interval);
     }, [fetchOrders]);
 

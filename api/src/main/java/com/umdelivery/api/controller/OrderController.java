@@ -375,6 +375,11 @@ public class OrderController {
 
             OrderEntity order = orderRepository.findById(id).orElse(null);
 
+            // Broadcast Update
+            if (order != null) {
+                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
+            }
+
             // Manual Map construction
             Map<String, Object> routeMap = new LinkedHashMap<>();
             // Convert MyLinkedList to Java List for JSON response compatibility
@@ -405,6 +410,11 @@ public class OrderController {
             persistenceService.completeOrder(id);
             OrderEntity order = orderRepository.findById(id).orElse(null);
 
+            // Broadcast Update
+            if (order != null) {
+                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
+            }
+
             return ResponseEntity.ok(Map.of(
                     "message", "Order completed successfully",
                     "order", order != null ? orderToMap(order) : Map.of()));
@@ -418,6 +428,11 @@ public class OrderController {
         try {
             persistenceService.cancelOrder(id);
             OrderEntity order = orderRepository.findById(id).orElse(null);
+
+            // Broadcast Update
+            if (order != null) {
+                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
+            }
 
             return ResponseEntity.ok(Map.of(
                     "message", "Order cancelled successfully",
@@ -468,13 +483,13 @@ public class OrderController {
                 nextStatus = "delivering"; // Auto-start
             }
 
-            order.setStatus(nextStatus);
-            order = orderRepository.save(order);
-            persistenceService.saveOrder(order);
+            // Broadcast Update
+            Map<String, Object> orderMap = orderToMap(order);
+            messagingTemplate.convertAndSend("/topic/orders", orderMap);
 
             return ResponseEntity.ok(Map.of(
                     "success", true,
-                    "order", orderToMap(order)));
+                    "order", orderMap));
 
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -513,9 +528,13 @@ public class OrderController {
             }
             persistenceService.saveOrder(order);
 
+            // Broadcast Update
+            Map<String, Object> orderMap = orderToMap(order);
+            messagingTemplate.convertAndSend("/topic/orders", orderMap);
+
             return ResponseEntity.ok(Map.of(
                     "success", true,
-                    "order", orderToMap(order)));
+                    "order", orderMap));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -545,9 +564,13 @@ public class OrderController {
             }
             persistenceService.saveOrder(order);
 
+            // Broadcast Update
+            Map<String, Object> orderMap = orderToMap(order);
+            messagingTemplate.convertAndSend("/topic/orders", orderMap);
+
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("success", true);
-            response.put("order", orderToMap(order));
+            response.put("order", orderMap);
             if (reason != null)
                 response.put("reason", reason);
 
@@ -578,9 +601,13 @@ public class OrderController {
             order = orderRepository.save(order);
             persistenceService.saveOrder(order);
 
+            // Broadcast Update
+            Map<String, Object> orderMap = orderToMap(order);
+            messagingTemplate.convertAndSend("/topic/orders", orderMap);
+
             return ResponseEntity.ok(Map.of(
                     "success", true,
-                    "order", orderToMap(order)));
+                    "order", orderMap));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -600,9 +627,13 @@ public class OrderController {
         order = orderRepository.save(order);
         persistenceService.saveOrder(order);
 
+        // Broadcast Update
+        Map<String, Object> orderMap = orderToMap(order);
+        messagingTemplate.convertAndSend("/topic/orders", orderMap);
+
         return ResponseEntity.ok(Map.of(
                 "success", true,
-                "order", orderToMap(order)));
+                "order", orderMap));
     }
 
     @GetMapping("/available")
@@ -650,6 +681,11 @@ public class OrderController {
 
             // Refetch order to get updated state
             order = orderRepository.findById(id).orElse(null);
+
+            // Broadcast Update
+            if (order != null) {
+                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
+            }
 
             return ResponseEntity.ok(Map.of(
                     "success", true,
