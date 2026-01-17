@@ -76,6 +76,9 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
+      - name: Clean Docker State
+        run: docker compose down -v --remove-orphans || true
+
       - name: Start Full Stack (Docker Compose)
         run: docker compose up -d --build
         env:
@@ -87,7 +90,7 @@ jobs:
       - name: Wait for Backend Health
         run: |
           echo "Waiting for API to be healthy..."
-          timeout 120s bash -c 'until curl -s http://localhost:8080/health | grep "UP" || curl -s -f http://localhost:8080/health; do sleep 2; done'
+          timeout 180s bash -c 'until curl -s http://localhost:8080/health | grep "UP" || curl -s -f http://localhost:8080/health; do sleep 2; done'
           echo "Backend is UP!"
 
       - name: Wait for Frontend
@@ -95,6 +98,10 @@ jobs:
           echo "Waiting for Frontend to be ready..."
           timeout 120s bash -c 'until curl -s http://localhost:3000 > /dev/null; do sleep 2; done'
           echo "Frontend is UP!"
+
+      - name: Install Playwright Browsers
+        working-directory: ./web/um-delivery-web
+        run: npx playwright install --with-deps chromium
 
       - name: Run Playwright Tests
         working-directory: ./web/um-delivery-web
@@ -111,11 +118,3 @@ jobs:
           name: playwright-report
           path: web/um-delivery-web/playwright-report/
           retention-days: 5
-
-      - name: Docker Logs (On Failure)
-        if: failure()
-        run: docker compose logs
-
-      - name: Stop Containers
-        if: always()
-        run: docker compose down
