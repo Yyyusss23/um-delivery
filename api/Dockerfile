@@ -5,8 +5,8 @@ WORKDIR /app
 COPY pom.xml .
 COPY core/pom.xml core/pom.xml
 COPY api/pom.xml api/pom.xml
-# Pre-download dependencies to cache efficiently
-RUN mvn dependency:go-offline -B
+# Pre-download dependencies (Removed go-offline to improve reliability)
+# RUN mvn dependency:go-offline -B
 
 COPY core/src core/src
 COPY api/src api/src
