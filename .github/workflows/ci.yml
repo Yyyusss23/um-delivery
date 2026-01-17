@@ -82,6 +82,7 @@ jobs:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
           ADMIN_EMAIL: admin@um.edu.my
           ADMIN_PASSWORD: admin123
+          SPRING_PROFILES_ACTIVE: h2
 
       - name: Wait for Backend Health
         run: |
