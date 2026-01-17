@@ -82,7 +82,7 @@ jobs:
       - name: Start Backend (H2 In-Memory)
         working-directory: ./api
         run: |
-          mvn spring-boot:run -Dspring-boot.run.profiles=h2 &
+          mvn spring-boot:run -Dspring-boot.run.profiles=h2 -Dspring-boot.run.jvmArguments="-Dspring.profiles.active=h2" > backend.log 2>&1 &
           echo "Backend process started..."
         env:
           ADMIN_EMAIL: admin@um.edu.my
@@ -100,7 +100,7 @@ jobs:
       - name: Start Frontend
         working-directory: ./web/um-delivery-web
         run: |
-          npm start &
+          npm start > frontend.log 2>&1 &
           echo "Frontend process started..."
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
@@ -115,6 +115,16 @@ jobs:
           echo "Waiting for Frontend (3000)..."
           timeout 300s bash -c 'until curl -s http://localhost:3000 > /dev/null; do sleep 2; done'
           echo "Frontend is Ready."
+
+      - name: Print Backend Logs (On Failure)
+        if: failure()
+        working-directory: ./api
+        run: cat backend.log
+
+      - name: Print Frontend Logs (On Failure)
+        if: failure()
+        working-directory: ./web/um-delivery-web
+        run: cat frontend.log
 
       # 5. Run Tests
       - name: Install Playwright Browsers
