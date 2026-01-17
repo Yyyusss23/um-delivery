@@ -62,54 +62,72 @@ jobs:
     needs: [backend, frontend] 
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Set up Node.js (for Playwright)
+
+      # 1. Setup Environment
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: web/um-delivery-web/package-lock.json
 
-      - name: Install Playwright & Deps
+      # 2. Start Backend (Native)
+      - name: Start Backend (H2 In-Memory)
+        working-directory: ./api
+        run: |
+          mvn spring-boot:run -Dspring-boot.run.profiles=h2 &
+          echo "Backend process started..."
+        env:
+          ADMIN_EMAIL: admin@um.edu.my
+          ADMIN_PASSWORD: admin123
+
+      # 3. Start Frontend (Native)
+      - name: Install & Build Frontend
         working-directory: ./web/um-delivery-web
         run: |
           npm ci
-          npx playwright install --with-deps chromium
-
-      - name: Clean Docker State
-        run: docker compose down -v --remove-orphans || true
-
-      - name: Start Full Stack (Docker Compose)
-        run: docker compose up -d --build
+          npm run build
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
-          ADMIN_EMAIL: admin@um.edu.my
-          ADMIN_PASSWORD: admin123
-          SPRING_PROFILES_ACTIVE: h2
 
-      - name: Wait for Backend Health
+      - name: Start Frontend
+        working-directory: ./web/um-delivery-web
         run: |
-          echo "Waiting for API to be healthy..."
-          timeout 180s bash -c 'until curl -s http://localhost:8080/health | grep "UP" || curl -s -f http://localhost:8080/health; do sleep 2; done'
-          echo "Backend is UP!"
+          npm start &
+          echo "Frontend process started..."
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
 
-      - name: Wait for Frontend
+      # 4. Wait for Services
+      - name: Wait for Backend & Frontend
         run: |
-          echo "Waiting for Frontend to be ready..."
+          echo "Waiting for Backend (8080)..."
+          timeout 120s bash -c 'until curl -s http://localhost:8080/health | grep "UP"; do sleep 2; done'
+          echo "Backend is Ready."
+          
+          echo "Waiting for Frontend (3000)..."
           timeout 120s bash -c 'until curl -s http://localhost:3000 > /dev/null; do sleep 2; done'
-          echo "Frontend is UP!"
+          echo "Frontend is Ready."
 
+      # 5. Run Tests
       - name: Install Playwright Browsers
         working-directory: ./web/um-delivery-web
         run: npx playwright install --with-deps chromium
 
       - name: Run Playwright Tests
         working-directory: ./web/um-delivery-web
-        # Run only chromium to save time, pointing to localhost
         run: npx playwright test --project=chromium
         env:
-          # Ensure tests point to the Docker stack
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
+          ADMIN_EMAIL: admin@um.edu.my
+          ADMIN_PASSWORD: admin123
 
       - name: Upload Playwright Report
         if: failure()
