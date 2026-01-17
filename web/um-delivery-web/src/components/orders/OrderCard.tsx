@@ -34,14 +34,16 @@ export function OrderCard({
     showActions = true,
     className,
 }: OrderCardProps) {
+    const safeOrderTime = order.orderTime || new Date().toISOString();
+
     const escalation = getEscalationState({
-        orderTime: order.orderTime,
+        orderTime: safeOrderTime,
         status: order.status,
         assignedTime: order.assignedTime,
         estimatedDelivery: order.estimatedDelivery,
     });
 
-    const ageMinutes = getOrderAgeMinutes(order.orderTime);
+    const ageMinutes = getOrderAgeMinutes(safeOrderTime);
     const isUrgent = order.priority === 1;
 
     // Height classes per density
@@ -72,7 +74,7 @@ export function OrderCard({
 
     // Age chip for pending orders
     if (order.status === OrderStatus.PENDING && ageMinutes > 0) {
-        chips.push({ type: 'age', value: formatAgeChip(order.orderTime) });
+        chips.push({ type: 'age', value: formatAgeChip(safeOrderTime) });
     }
 
     // ETA chip for delivering orders
@@ -181,11 +183,11 @@ export function OrderCard({
                     {density === 'comfortable' && (
                         <div className="flex items-center gap-1">
                             <Clock className="h-3 w-3" />
-                            <span>{formatRelativeTime(order.orderTime)}</span>
+                            <span>{formatRelativeTime(safeOrderTime)}</span>
                         </div>
                     )}
                     {density === 'compact' && (
-                        <span>{formatRelativeTime(order.orderTime)}</span>
+                        <span>{formatRelativeTime(safeOrderTime)}</span>
                     )}
 
                     {/* Driver info */}

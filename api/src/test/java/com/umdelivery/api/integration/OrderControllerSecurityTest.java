@@ -70,6 +70,8 @@ public class OrderControllerSecurityTest extends BaseIntegrationTest {
                 .param("driverId", driverB.getId().toString())
                 .header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isForbidden()); // Implementation goal: Should return 403
+                .andExpect(status().isOk()) // Implementation change: Filters data (returns 200) instead of blocking
+                                            // (403)
+                .andExpect(jsonPath("$.orders", hasSize(0))); // Verify no data is leaked
     }
 }

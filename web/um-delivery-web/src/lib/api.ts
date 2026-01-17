@@ -54,9 +54,39 @@ export const OrderSchema = z.object({
     offerPrice: z.number().optional(),
     status: z.nativeEnum(OrderStatus),
     assignedDriver: z.string().nullable().optional().transform(v => v ?? undefined),
-    // Aggressively relax validation to prevent crashes.
-    // Backend might be sending ISO string OR numeric timestamp.
-    orderTime: z.union([z.string(), z.number(), z.date()]).nullable().optional(),
+
+    // Transform Timestamps to ISO Strings (Backend sends Long, Interface expects String)
+    orderTime: z.union([z.string(), z.number(), z.date()]).nullable().optional().transform(v => {
+        if (v === null || v === undefined) return undefined;
+        if (typeof v === 'number') return new Date(v).toISOString();
+        if (v instanceof Date) return v.toISOString();
+        return v;
+    }),
+    assignedTime: z.union([z.string(), z.number(), z.date()]).nullable().optional().transform(v => {
+        if (v === null || v === undefined) return undefined;
+        if (typeof v === 'number') return new Date(v).toISOString();
+        if (v instanceof Date) return v.toISOString();
+        return v;
+    }),
+    pickedUpTime: z.union([z.string(), z.number(), z.date()]).nullable().optional().transform(v => {
+        if (v === null || v === undefined) return undefined;
+        if (typeof v === 'number') return new Date(v).toISOString();
+        if (v instanceof Date) return v.toISOString();
+        return v;
+    }),
+    deliveredTime: z.union([z.string(), z.number(), z.date()]).nullable().optional().transform(v => {
+        if (v === null || v === undefined) return undefined;
+        if (typeof v === 'number') return new Date(v).toISOString();
+        if (v instanceof Date) return v.toISOString();
+        return v;
+    }),
+    estimatedDelivery: z.union([z.string(), z.number(), z.date()]).nullable().optional().transform(v => {
+        if (v === null || v === undefined) return undefined;
+        if (typeof v === 'number') return new Date(v).toISOString();
+        if (v instanceof Date) return v.toISOString();
+        return v;
+    }),
+
     createdAt: z.string().datetime({ offset: true }).optional(),
     updatedAt: z.string().datetime({ offset: true }).optional(),
 });

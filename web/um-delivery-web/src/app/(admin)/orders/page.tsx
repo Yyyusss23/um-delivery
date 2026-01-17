@@ -100,7 +100,7 @@ export default function OrdersPage() {
             .sort((a, b) => {
                 // Sort by priority first, then by order time (newest first)
                 if (a.priority !== b.priority) return a.priority - b.priority;
-                return new Date(b.orderTime).getTime() - new Date(a.orderTime).getTime();
+                return new Date(b.orderTime || 0).getTime() - new Date(a.orderTime || 0).getTime();
             });
     }, [orders, statusFilter, searchQuery, priorityFilter]);
 
