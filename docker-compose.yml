@@ -16,6 +16,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    logging:
+      driver: "local"
     restart: unless-stopped
 
   api:
@@ -39,6 +41,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    logging:
+      driver: "local"
     restart: unless-stopped
 
   web:
@@ -53,6 +57,8 @@ services:
       - "3000:3000"
     depends_on:
       - api
+    logging:
+      driver: "local"
     restart: unless-stopped
 
 volumes:
