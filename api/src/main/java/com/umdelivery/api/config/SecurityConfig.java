@@ -40,6 +40,7 @@ public class SecurityConfig {
                         .requestMatchers("/drivers/register").permitAll()
                         .requestMatchers("/drivers/vehicle-types").permitAll()
                         .requestMatchers("/events/**").permitAll()
+                        .requestMatchers("/health").permitAll()
                         .requestMatchers("/error").permitAll()
                         // Swagger/OpenAPI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()
