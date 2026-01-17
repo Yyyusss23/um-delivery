@@ -78,6 +78,8 @@ jobs:
 
       - name: Start Full Stack (Docker Compose)
         run: docker compose up -d --build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
 
       - name: Wait for Backend Health
         run: |
