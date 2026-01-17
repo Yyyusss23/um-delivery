@@ -80,6 +80,8 @@ jobs:
         run: docker compose up -d --build
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
+          ADMIN_EMAIL: admin@um.edu.my
+          ADMIN_PASSWORD: admin123
 
       - name: Wait for Backend Health
         run: |
@@ -100,6 +102,14 @@ jobs:
         env:
           # Ensure tests point to the Docker stack
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
+
+      - name: Upload Playwright Report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/um-delivery-web/playwright-report/
+          retention-days: 5
 
       - name: Stop Containers
         if: always()
