@@ -54,8 +54,8 @@ export default function StudentRegisterPage() {
                 phone: formData.phone,
                 password: formData.password
             });
-            // Redirect to dashboard on success
-            router.push('/dashboard');
+            // Redirect to sender dashboard
+            router.push('/sender/orders');
         } catch (err: any) {
             setError(err.message || 'Registration failed');
         } finally {

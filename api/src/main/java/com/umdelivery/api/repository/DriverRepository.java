@@ -14,6 +14,10 @@ public interface DriverRepository extends CrudRepository<DriverEntity, UUID> {
 
     Optional<DriverEntity> findByEmail(String email);
 
+    Optional<DriverEntity> findByUser(com.umdelivery.api.entity.UserEntity user);
+
+    Optional<DriverEntity> findByUser_Id(java.util.UUID userId);
+
     boolean existsByDriverCode(String driverCode);
 
     List<DriverEntity> findByStatus(String status);

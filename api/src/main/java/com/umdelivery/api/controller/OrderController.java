@@ -28,15 +28,27 @@ public class OrderController {
     private final LocationRepository locationRepository;
     private final PersistenceService persistenceService;
     private final RatingRepository ratingRepository;
+    private final com.umdelivery.api.service.BidService bidService;
+    private final com.umdelivery.api.repository.DriverRepository driverRepository;
+    private final com.umdelivery.api.repository.UserRepository userRepository;
+    private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     public OrderController(OrderRepository orderRepository,
             LocationRepository locationRepository,
             PersistenceService persistenceService,
-            RatingRepository ratingRepository) {
+            RatingRepository ratingRepository,
+            com.umdelivery.api.service.BidService bidService,
+            com.umdelivery.api.repository.DriverRepository driverRepository,
+            com.umdelivery.api.repository.UserRepository userRepository,
+            org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate) {
         this.orderRepository = orderRepository;
         this.locationRepository = locationRepository;
         this.persistenceService = persistenceService;
         this.ratingRepository = ratingRepository;
+        this.bidService = bidService;
+        this.driverRepository = driverRepository;
+        this.userRepository = userRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     /**
@@ -47,24 +59,64 @@ public class OrderController {
     public ResponseEntity<Map<String, Object>> getAllOrders(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "q", required = false) String q,
-            @RequestParam(value = "driverCode", required = false) String driverCode) {
+            @RequestParam(value = "driverCode", required = false) String driverCode,
+            @RequestParam(value = "driverId", required = false) UUID driverId,
+            org.springframework.security.core.Authentication authentication) {
 
-        // Fetch raw list from DB (Framework usage allowed)
-        List<OrderEntity> allOrders = orderRepository.findAllWithRelations();
+        // SECURITY ENFORCEMENT
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
 
-        // Manual Filtering
+        UUID effectiveDriverId = driverId;
+
+        // EFFICIENT FETCH STRATEGY (Principal Engineer Optimized)
+        List<OrderEntity> initialList;
+
+        if (!isAdmin) {
+            try {
+                // STAFF ENGINEER HYBRID FIX:
+                // Instead of forcing "Driver View" vs "Student View", we fetch based on
+                // Identity.
+                String email = authentication.getName();
+                com.umdelivery.api.entity.UserEntity currentUser = userRepository.findByEmail(email)
+                        .orElseThrow(() -> new RuntimeException("User not found"));
+
+                // Use the new Context-Aware Query
+                initialList = orderRepository.findBySenderIdOrAssignedToUserWithRelations(currentUser.getId());
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                return ResponseEntity.internalServerError()
+                        .body(Map.of("error", "Security check failed: " + e.getMessage()));
+            }
+        } else {
+            // Admin sees all
+            if (effectiveDriverId != null) {
+                initialList = orderRepository.findByAssignedDriverIdWithRelations(effectiveDriverId);
+            } else if (driverCode != null && !driverCode.isEmpty()) {
+                initialList = orderRepository.findByDriverCodeWithRelations(driverCode);
+            } else if (q != null && !q.isEmpty()) {
+                initialList = orderRepository.searchByQuery(q);
+            } else if (status != null && !status.isEmpty()) {
+                initialList = orderRepository.findByStatusWithRelations(status);
+            } else {
+                initialList = orderRepository.findAllWithRelations();
+            }
+        }
+
+        // Secondary In-Memory Filtering (for combined criteria)
         List<OrderEntity> filtered = new ArrayList<>();
-        for (OrderEntity order : allOrders) {
+        for (OrderEntity order : initialList) {
             boolean matches = true;
 
-            // Filter by Status
+            // Filter by Status (redundant if fetched by status, but safe for combinations)
             if (status != null && !status.isEmpty()) {
                 if (!order.getStatus().equalsIgnoreCase(status)) {
                     matches = false;
                 }
             }
 
-            // Filter by Driver Code
+            // Filter by Driver Code (redundant if fetched by code)
             if (matches && driverCode != null && !driverCode.isEmpty()) {
                 if (order.getAssignedDriver() == null
                         || !order.getAssignedDriver().getDriverCode().equals(driverCode)) {
@@ -72,7 +124,15 @@ public class OrderController {
                 }
             }
 
-            // Filter by Query (Order code or Student name)
+            // Filter by Driver UUID
+            if (matches && effectiveDriverId != null) {
+                if (order.getAssignedDriver() == null
+                        || !order.getAssignedDriver().getId().equals(effectiveDriverId)) {
+                    matches = false;
+                }
+            }
+
+            // Filter by Query
             if (matches && q != null && !q.isEmpty()) {
                 String query = q.toLowerCase();
                 boolean codeMatch = order.getOrderCode().toLowerCase().contains(query);
@@ -207,85 +267,94 @@ public class OrderController {
             track.put("driverLocation", driverLoc);
         }
 
-        // Estimated Arrival (Mock calculation based on distance/speed would go here)
-        // For now, adding 15 mins to updated time if delivering
-        // Estimated Arrival (Mock calculation based on distance/speed would go here)
-        // For now, adding 15 mins to updated time if delivering
-        if ("delivering".equals(order.getStatus())) {
-            track.put("estimatedArrival", OffsetDateTime.now().plusMinutes(15));
-        }
-
-        // Real Route Path
+        // Real Route Path & ETA Calculation
         try {
-            List<String> pathCodes = persistenceService.getPathForOrder(order);
+            PathResult pathResult = persistenceService.calculatePath(order);
+
+            // ETA Calculation:
+            // Speed: 30km/h = 500m/min
+            // Buffer: 2 mins (parking, elevator, etc)
+            int distanceMeters = pathResult.getTotalDistance();
+            int speedMetersPerMin = 500;
+            int estimatedMinutes = (int) Math.ceil((double) distanceMeters / speedMetersPerMin) + 2;
+
+            if ("delivering".equals(order.getStatus())) {
+                track.put("estimatedArrival", OffsetDateTime.now().plusMinutes(estimatedMinutes));
+                track.put("etaMessage", "The delivery is expected to take: " + estimatedMinutes + " mins");
+            } else {
+                track.put("etaMessage", "Estimated duration: " + estimatedMinutes + " mins");
+            }
+
             List<Map<String, Double>> routePath = new ArrayList<>();
-            for (String code : pathCodes) {
-                locationRepository.findByCode(code).ifPresent(loc -> {
-                    Map<String, Double> point = new HashMap<>();
-                    point.put("lat", loc.getLatitude());
-                    point.put("lng", loc.getLongitude());
-                    routePath.add(point);
-                });
+            if (pathResult.getPath() != null) {
+                for (String code : pathResult.getPath()) {
+                    locationRepository.findByCode(code).ifPresent(loc -> {
+                        Map<String, Double> point = new HashMap<>();
+                        point.put("lat", loc.getLatitude());
+                        point.put("lng", loc.getLongitude());
+                        routePath.add(point);
+                    });
+                }
             }
             track.put("routePath", routePath);
         } catch (Exception e) {
             // Fallback to empty path if calculation fails
             track.put("routePath", new ArrayList<>());
+            track.put("etaMessage", "Calculating...");
         }
 
         return ResponseEntity.ok(track);
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createOrder(@RequestBody Map<String, Object> request) {
-        String orderCode = (String) request.get("orderCode");
-        String studentName = (String) request.get("studentName");
-        String pickupCode = (String) request.get("pickupLocation");
-        String deliveryCode = (String) request.get("deliveryLocation");
-        Integer priority = (Integer) request.getOrDefault("priority", 2);
-
-        if (orderCode == null || studentName == null || pickupCode == null || deliveryCode == null) {
-            Map<String, Object> err = new HashMap<>();
-            err.put("error", "orderCode, studentName, pickupLocation, and deliveryLocation are required");
-            return ResponseEntity.badRequest().body(err);
-        }
-
-        if (orderRepository.existsByOrderCode(orderCode)) {
+    public ResponseEntity<Map<String, Object>> createOrder(
+            @jakarta.validation.Valid @RequestBody com.umdelivery.api.dto.OrderRequest request) {
+        if (orderRepository.existsByOrderCode(request.getOrderCode())) {
             Map<String, Object> err = new HashMap<>();
             err.put("error", "Order code already exists");
             return ResponseEntity.badRequest().body(err);
         }
 
-        LocationEntity pickupLocation = locationRepository.findByCode(pickupCode)
-                .orElseThrow(() -> new IllegalArgumentException("Pickup location not found: " + pickupCode));
-        LocationEntity deliveryLocation = locationRepository.findByCode(deliveryCode)
-                .orElseThrow(() -> new IllegalArgumentException("Delivery location not found: " + deliveryCode));
-
-        String description = (String) request.get("description");
-        Boolean requiresCare = (Boolean) request.getOrDefault("requiresCare", false);
-
-        Double offerPrice = null;
-        if (request.get("offerPrice") != null) {
-            offerPrice = Double.valueOf(request.get("offerPrice").toString());
-        }
+        LocationEntity pickupLocation = locationRepository.findByCode(request.getPickupLocation())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Pickup location not found: " + request.getPickupLocation()));
+        LocationEntity deliveryLocation = locationRepository.findByCode(request.getDeliveryLocation())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Delivery location not found: " + request.getDeliveryLocation()));
 
         OrderEntity order = new OrderEntity();
-        order.setOrderCode(orderCode);
-        order.setStudentName(studentName);
+        order.setOrderCode(request.getOrderCode());
+        order.setStudentName(request.getStudentName());
         order.setPickupLocation(pickupLocation);
         order.setDeliveryLocation(deliveryLocation);
-        order.setPriority(priority);
-        order.setDescription(description);
-        order.setRequiresCare(requiresCare);
-        order.setOfferPrice(offerPrice);
+        order.setPriority(request.getPriority());
+        order.setDescription(request.getDescription());
+        order.setRequiresCare(request.getRequiresCare());
+        order.setOfferPrice(request.getOfferPrice());
         order.setStatus("pending");
         order.setCreatedAt(OffsetDateTime.now());
         order.setUpdatedAt(OffsetDateTime.now());
+        // Staff Engineer Fix: Ensure orderTime is populated (Long timestamp)
+        order.setOrderTime(System.currentTimeMillis());
+
+        // Set Sender (Ownership)
+        try {
+            String email = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                    .getAuthentication().getName();
+            userRepository.findByEmail(email).ifPresent(order::setSender);
+        } catch (Exception e) {
+            // Warn but don't fail if user not found (though auth should prevent this)
+            System.err.println("Could not set sender for order: " + e.getMessage());
+        }
 
         order = orderRepository.save(order);
         persistenceService.saveOrder(order);
 
-        return ResponseEntity.ok(orderToMap(order));
+        // Broadcast New Order Event
+        Map<String, Object> orderMap = orderToMap(order);
+        messagingTemplate.convertAndSend("/topic/orders", orderMap);
+
+        return ResponseEntity.ok(orderMap);
     }
 
     @PostMapping("/{id}/assign")
@@ -362,7 +431,51 @@ public class OrderController {
     @PostMapping("/{id}/picked-up")
     public ResponseEntity<Map<String, Object>> markPickedUp(@PathVariable("id") UUID id) {
         try {
-            return handleStatus(id, "picked_up", "assigned");
+            OrderEntity order = orderRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+            // Validation: Must be 'assigned'
+            if (!"assigned".equals(order.getStatus())) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "Order must be in 'assigned' status",
+                        "code", "INVALID_STATUS_TRANSITION"));
+            }
+
+            // SMART QUEUE LOGIC:
+            // Check if driver is already delivering another order.
+            // If Driver is FREE (no "delivering" orders), auto-promote to "delivering".
+            // If Driver is BUSY (has "delivering" order), keep as "picked_up" (Queued).
+
+            boolean isDriverBusy = false;
+            if (order.getAssignedDriver() != null) {
+                // Manual check without Streams
+                List<OrderEntity> allOrders = orderRepository.findAllWithRelations();
+                for (OrderEntity o : allOrders) {
+                    if (o.getAssignedDriver() != null &&
+                            o.getAssignedDriver().getId().equals(order.getAssignedDriver().getId()) &&
+                            "delivering".equalsIgnoreCase(o.getStatus()) &&
+                            !o.getId().equals(order.getId())) {
+                        isDriverBusy = true;
+                        break;
+                    }
+                }
+            }
+
+            String nextStatus;
+            if (isDriverBusy) {
+                nextStatus = "picked_up"; // Queue it
+            } else {
+                nextStatus = "delivering"; // Auto-start
+            }
+
+            order.setStatus(nextStatus);
+            order = orderRepository.save(order);
+            persistenceService.saveOrder(order);
+
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "order", orderToMap(order)));
+
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -529,6 +642,11 @@ public class OrderController {
 
             // NOTE: persistenceService.assignOrder does basic assignment logic
             persistenceService.assignOrder(id, driverIdentifier);
+
+            // Clean up any pending bids for this order (Future Proofing)
+            if (bidService != null) {
+                bidService.rejectAllPendingBidsForOrder(id);
+            }
 
             // Refetch order to get updated state
             order = orderRepository.findById(id).orElse(null);

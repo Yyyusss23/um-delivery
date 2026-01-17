@@ -27,10 +27,10 @@ export default function DriverProfilePage() {
     // Fetch full driver details on mount
     useEffect(() => {
         const fetchDriver = async () => {
-            if (user?.id) {
+            if (user?.driverId) {
                 try {
                     setDriverError(false);
-                    const data = await apiClient.getDriver(user.id);
+                    const data = await apiClient.getDriver(user.driverId);
                     setDriver(data);
                     setFormData({
                         name: data.name || '',
@@ -64,7 +64,7 @@ export default function DriverProfilePage() {
 
     const handleSubmitUpdate = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!user?.id || !driver) return;
+        if (!user?.driverId || !driver) return;
         setIsSubmitting(true);
         try {
             // Only send changed fields
@@ -82,11 +82,11 @@ export default function DriverProfilePage() {
                 return;
             }
 
-            await apiClient.requestDriverUpdate(user.id, updates);
+            await apiClient.requestDriverUpdate(user.driverId, updates);
             showToast('success', 'Update request submitted for approval');
             setIsEditing(false);  // Close modal first
             // Refresh driver data in background
-            apiClient.getDriver(user.id).then(updated => setDriver(updated)).catch(console.error);
+            apiClient.getDriver(user.driverId).then(updated => setDriver(updated)).catch(console.error);
         } catch (err) {
             showToast('error', 'Failed to submit request');
         } finally {

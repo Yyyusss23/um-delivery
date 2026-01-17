@@ -133,4 +133,15 @@ public class BidService {
         bid.setStatus("REJECTED");
         return bidRepository.save(bid);
     }
+
+    @Transactional
+    public void rejectAllPendingBidsForOrder(UUID orderId) {
+        List<BidEntity> bids = bidRepository.findByOrderId(orderId);
+        for (BidEntity bid : bids) {
+            if ("PENDING".equals(bid.getStatus())) {
+                bid.setStatus("REJECTED");
+                bidRepository.save(bid);
+            }
+        }
+    }
 }

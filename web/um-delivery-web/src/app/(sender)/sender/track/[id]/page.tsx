@@ -244,12 +244,20 @@ export default function SenderTrackingPage() {
             {/* ETA Banner */}
             {eta && track.status === OrderStatus.DELIVERING && (
                 <div className="bg-emerald-500 text-white px-4 py-6 text-center">
-                    <div className="text-3xl font-bold mb-1">
-                        Arriving at {eta.time}
-                    </div>
-                    <div className="text-emerald-100">
-                        {eta.mins > 0 ? `in ${eta.mins} minute${eta.mins > 1 ? 's' : ''}` : 'arriving now'}
-                    </div>
+                    {track.etaMessage ? (
+                        <div className="text-xl font-bold">
+                            {track.etaMessage}
+                        </div>
+                    ) : (
+                        <>
+                            <div className="text-3xl font-bold mb-1">
+                                Arriving at {eta.time}
+                            </div>
+                            <div className="text-emerald-100">
+                                {eta.mins > 0 ? `in ${eta.mins} minute${eta.mins > 1 ? 's' : ''}` : 'arriving now'}
+                            </div>
+                        </>
+                    )}
                 </div>
             )}
 

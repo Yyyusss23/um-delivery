@@ -33,30 +33,52 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         // Public endpoints
+                        .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll() // CRITICAL:
+                                                                                                         // Allow
+                                                                                                         // Preflight
                         .requestMatchers("/auth/**").permitAll()
-                        .requestMatchers("/drivers/register").permitAll() // Explicitly public for now
+                        .requestMatchers("/drivers/register").permitAll()
                         .requestMatchers("/drivers/vehicle-types").permitAll()
-                        .requestMatchers("/events/**").permitAll() // SSE
+                        .requestMatchers("/events/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        // Swagger/OpenAPI (if added later)
+                        // Swagger/OpenAPI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         // All other requests -> Authenticated
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider)
+                .addFilterBefore((request, response, chain) -> {
+                    jakarta.servlet.http.HttpServletRequest req = (jakarta.servlet.http.HttpServletRequest) request;
+                    System.out.println("SECURITY DEBUG: " + req.getMethod() + " " + req.getRequestURI());
+                    chain.doFilter(request, response);
+                }, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter,
                         org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
+    @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins}")
+    private String frontendOrigins;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:3000")); // Allow Frontend
+
+        // STRICT CORS: Use configured patterns only.
+        // This allows 'http://192.168.*:3000' without allowing 'http://evil-site.com'
+        if (frontendOrigins != null && !frontendOrigins.isBlank()) {
+            configuration.setAllowedOriginPatterns(List.of(frontendOrigins.split(",")));
+        } else {
+            // Safe Fallback
+            configuration.setAllowedOriginPatterns(List.of("http://localhost:3000"));
+        }
+
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L); // Cache preflight for 1 hour
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;

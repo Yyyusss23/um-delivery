@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Order, Driver, OrderStatus } from '@/lib/types';
 import { apiClient } from '@/lib/api';
 import { OrderCard, OrderCardList, DensityMode } from '@/components/orders/OrderCard';
@@ -44,20 +45,20 @@ export default function DispatchPage() {
     const pendingOrders = useMemo(() => {
         const list = Array.isArray(orders) ? orders : [];
         return list
-            .filter(o => o.status === OrderStatus.PENDING)
+            .filter(o => o.status === OrderStatus.PENDING || o.status === OrderStatus.ASSIGNED) // Show Assigned too for reassign
             .filter(o => !urgentOnly || o.priority === 1)
             .sort((a, b) => {
                 // Sort by priority first (1 = urgent first)
                 if (a.priority !== b.priority) return a.priority - b.priority;
                 // Then by order time (oldest first)
-                return new Date(a.orderTime).getTime() - new Date(b.orderTime).getTime();
+                return new Date(a.orderTime || 0).getTime() - new Date(b.orderTime || 0).getTime();
             });
     }, [orders, urgentOnly]);
 
     // Count urgent pending orders for audio alert
     const urgentCount = useMemo(() => {
         const list = Array.isArray(orders) ? orders : [];
-        return list.filter(o => o.status === OrderStatus.PENDING && o.priority === 1).length;
+        return list.filter(o => (o.status === OrderStatus.PENDING || o.status === OrderStatus.ASSIGNED) && o.priority === 1).length;
     }, [orders]);
 
     // Audio alert for new urgent orders
@@ -66,7 +67,7 @@ export default function DispatchPage() {
     // Available drivers only
     const availableDrivers = useMemo(() => {
         const list = Array.isArray(drivers) ? drivers : [];
-        return list.filter(r => r.status === 'available');
+        return list.filter(r => r.status === 'available' && r.accountStatus === 'active');
     }, [drivers]);
 
     // Fetch data
@@ -93,6 +94,19 @@ export default function DispatchPage() {
         const interval = setInterval(fetchData, POLLING_INTERVAL);
         return () => clearInterval(interval);
     }, [fetchData]);
+
+    // Handle URL params (Auto-select for reassignment)
+    const searchParams = useSearchParams();
+    useEffect(() => {
+        const orderId = searchParams.get('orderId');
+        if (orderId && orders.length > 0) {
+            const target = orders.find(o => o.id === orderId);
+            if (target) {
+                setSelectedOrder(target);
+                // Also toggle to ALL density or scroll to it if needed
+            }
+        }
+    }, [searchParams, orders]);
 
     // Handle assignment
     const handleAssign = async () => {

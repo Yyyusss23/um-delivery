@@ -9,7 +9,7 @@ export default function SenderLayout({
     children: React.ReactNode;
 }) {
     return (
-        <RoleGuard allowedRoles={['student']}>
+        <RoleGuard allowedRoles={['student', 'admin']}>
             <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
                 <SenderNav />
                 <main className="pt-20 pb-8 px-4">

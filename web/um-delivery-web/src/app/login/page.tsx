@@ -54,8 +54,7 @@ export default function LoginPage() {
 
         try {
             const success = await login(activeRole as UserRole, {
-                email: activeRole !== 'driver' ? email.trim() : undefined,
-                code: activeRole === 'driver' ? email.trim() : undefined,
+                email: email.trim(),
                 password: password,
             });
 

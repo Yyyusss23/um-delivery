@@ -40,15 +40,41 @@ public class PersistenceService {
     public List<java.util.Map<String, Object>> getRevenueStats() {
         com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> revenueData = new com.umdelivery.core.ds.MyArrayList<>();
 
+        // Initialize map for 7 days
+        com.umdelivery.core.ds.MyHashMap<String, Double> weeklyRevenue = new com.umdelivery.core.ds.MyHashMap<>();
         String[] days = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+        for (String day : days) {
+            weeklyRevenue.put(day, 0.0);
+        }
+
+        // Calculate real revenue from delivered orders
+        for (OrderEntity order : orderRepository.findAll()) {
+            if ("delivered".equals(order.getStatus()) && order.getOfferPrice() != null) {
+                // Simple mapping for demo: Day of week from created_at
+                java.time.OffsetDateTime date = order.getCreatedAt();
+                if (date != null) {
+                    java.time.DayOfWeek dow = date.getDayOfWeek();
+                    // Using full locale for safety
+                    String dayStr = dow.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH);
+
+                    Double current = weeklyRevenue.get(dayStr);
+                    if (current != null) {
+                        weeklyRevenue.put(dayStr, current + order.getOfferPrice());
+                    }
+                }
+            }
+        }
+
+        // Convert to response format
         for (String day : days) {
             com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
             entry.put("name", day);
-            entry.put("revenue", (int) (Math.random() * 500) + 100);
+            Double val = weeklyRevenue.get(day);
+            entry.put("revenue", val != null ? val.intValue() : 0);
             revenueData.add(entry);
         }
 
-        // Convert to standard List<Map> for Spring Boot JSON serialization
+        // Convert to standard List<Map>
         List<java.util.Map<String, Object>> result = new ArrayList<>();
         for (com.umdelivery.core.ds.MyHashMap<String, Object> myMap : revenueData) {
             java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
@@ -63,10 +89,25 @@ public class PersistenceService {
     public List<java.util.Map<String, Object>> getActivityStats() {
         com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> activityData = new com.umdelivery.core.ds.MyArrayList<>();
 
+        // Initialize 24 hour buckets
+        int[] hourlyCounts = new int[24];
+
+        // Calculate real hourly density
+        // For "Last 24h", we should filter. For simple demo, we map all orders to hour
+        // of day.
+        for (OrderEntity order : orderRepository.findAll()) {
+            if (order.getCreatedAt() != null) {
+                int hour = order.getCreatedAt().getHour();
+                if (hour >= 0 && hour < 24) {
+                    hourlyCounts[hour]++;
+                }
+            }
+        }
+
         for (int i = 0; i < 24; i++) {
             com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
             entry.put("hour", String.format("%02d:00", i));
-            entry.put("orders", (int) (Math.random() * 50));
+            entry.put("orders", hourlyCounts[i]);
             activityData.add(entry);
         }
 
@@ -85,6 +126,10 @@ public class PersistenceService {
         com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> performanceData = new com.umdelivery.core.ds.MyArrayList<>();
 
         for (DriverEntity driver : driverRepository.findAll()) {
+            // Only show ACTIVE drivers in leaderboard
+            if (!"active".equalsIgnoreCase(driver.getAccountStatus())) {
+                continue;
+            }
             com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
             entry.put("name", driver.getName());
 
@@ -134,12 +179,18 @@ public class PersistenceService {
 
         stats.put("orders", convertMyMapToJavaMap(orderStats)); // Recursive? No just nesting map
 
-        // Drivers
+        // Drivers - Update for specific fleet status component
         com.umdelivery.core.ds.MyHashMap<String, Object> driverStats = new com.umdelivery.core.ds.MyHashMap<>();
         driverStats.put("total", driverRepository.count());
         long active = driverRepository.countByStatus("available") + driverRepository.countByStatus("delivering");
         driverStats.put("active", active);
+
+        // Explicit states for Fleet Status Component (Screenshot 3)
+        // Ensure "offline" is counted
         driverStats.put("available", driverRepository.countByStatus("available"));
+        driverStats.put("delivering", driverRepository.countByStatus("delivering"));
+        driverStats.put("offline", driverRepository.countByStatus("offline"));
+
         driverStats.put("pending", driverRepository.countByAccountStatus("pending"));
 
         stats.put("drivers", convertMyMapToJavaMap(driverStats));
@@ -296,7 +347,20 @@ public class PersistenceService {
         PathResult pathResult = dijkstra.findPathThroughWaypoints(graph, waypoints);
 
         if (!pathResult.isReachable()) {
-            throw new IllegalStateException("No valid path found for delivery");
+            // RELAXED VALIDATION: Instead of blocking, we warn and assume a direct route.
+            // This ensures drivers can still accept orders even if map data is imperfect.
+            System.err.println("WARNING: No graph path found for order " + orderId + ". Using fallback distance.");
+
+            // Create a synthetic path result
+            com.umdelivery.core.ds.MyLinkedList<String> directPath = new com.umdelivery.core.ds.MyLinkedList<>();
+            directPath.addLast(driverLocationCode);
+            if (!driverLocationCode.equals(orderEntity.getPickupLocation().getCode())) {
+                directPath.addLast(orderEntity.getPickupLocation().getCode());
+            }
+            directPath.addLast(orderEntity.getDeliveryLocation().getCode());
+
+            // Fallback distance: 1000m (int)
+            pathResult = new PathResult(directPath, 1000);
         }
 
         orderEntity.setStatus("assigned");
@@ -327,7 +391,7 @@ public class PersistenceService {
         return pathResult;
     }
 
-    public List<String> getPathForOrder(OrderEntity order) {
+    public PathResult calculatePath(OrderEntity order) {
         CampusGraph graph = buildGraphFromDb();
         DijkstraShortestPath dijkstra = new DijkstraShortestPath();
 
@@ -342,7 +406,11 @@ public class PersistenceService {
             start = order.getAssignedDriver().getCurrentLocation().getCode();
         }
 
-        PathResult result = dijkstra.findShortestPath(graph, start, end);
+        return dijkstra.findShortestPath(graph, start, end);
+    }
+
+    public List<String> getPathForOrder(OrderEntity order) {
+        PathResult result = calculatePath(order);
 
         List<String> path = new ArrayList<>();
         if (result.getPath() != null) {

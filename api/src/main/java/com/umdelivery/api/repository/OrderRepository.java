@@ -31,6 +31,12 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
     @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver d WHERE d.driverCode = :driverCode")
     List<OrderEntity> findByDriverCodeWithRelations(@Param("driverCode") String driverCode);
 
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver d WHERE d.id = :driverId")
+    List<OrderEntity> findByAssignedDriverIdWithRelations(@Param("driverId") UUID driverId);
+
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver WHERE o.sender.id = :userId OR (o.assignedDriver IS NOT NULL AND o.assignedDriver.user.id = :userId)")
+    List<OrderEntity> findBySenderIdOrAssignedToUserWithRelations(@Param("userId") UUID userId);
+
     long countByStatus(String status);
 
     long countByPriorityAndStatus(Integer priority, String status);

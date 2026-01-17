@@ -28,13 +28,16 @@ public class DriverController {
     }
 
     @GetMapping
-    public List<Map<String, Object>> getAllDrivers() {
+    public Map<String, Object> getAllDrivers() {
         Iterable<DriverEntity> drivers = driverRepository.findAll();
         List<Map<String, Object>> result = new ArrayList<>();
         for (DriverEntity d : drivers) {
+            if ("deleted".equals(d.getAccountStatus())) {
+                continue;
+            }
             result.add(driverToMap(d));
         }
-        return result;
+        return Map.of("drivers", result, "count", result.size());
     }
 
     @GetMapping("/{id}")
@@ -229,10 +232,16 @@ public class DriverController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteDriver(@PathVariable("id") UUID id) {
-        if (!driverRepository.existsById(id)) {
+        DriverEntity driver = driverRepository.findById(id).orElse(null);
+        if (driver == null) {
             return ResponseEntity.notFound().build();
         }
-        driverRepository.deleteById(id);
+
+        // Soft Delete
+        driver.setAccountStatus("deleted");
+        driver.setStatus("offline");
+        driverRepository.save(driver);
+
         return ResponseEntity.noContent().build();
     }
 

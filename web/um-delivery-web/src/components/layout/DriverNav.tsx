@@ -20,7 +20,7 @@ export function DriverNav() {
     return (
         <>
             {/* Top Header */}
-            <header className="fixed top-0 left-0 right-0 glass-panel z-40 px-4 py-3">
+            <header className="fixed top-0 left-0 right-0 bg-white border-b border-slate-200 z-40 px-4 py-3 shadow-sm">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center">
@@ -43,7 +43,7 @@ export function DriverNav() {
             </header>
 
             {/* Bottom Navigation */}
-            <nav className="fixed bottom-0 left-0 right-0 glass-panel z-40 px-4 py-2 safe-area-pb">
+            <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 px-4 py-2 safe-area-pb shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
                 <div className="flex justify-around">
                     {navItems.map((item) => {
                         const isActive = pathname === item.href;

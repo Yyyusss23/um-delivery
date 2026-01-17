@@ -22,7 +22,6 @@ export default function HomePage() {
             router.replace('/driver/dashboard');
             break;
           case 'student':
-          case 'sender':
             router.replace('/sender/orders');
             break;
           default:

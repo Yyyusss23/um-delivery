@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
     Order,
     OrderDetail,
@@ -15,10 +16,77 @@ import {
 } from './types';
 
 // ==========================================
+// Zod Schemas (Runtime Validation)
+// ==========================================
+
+export const LocationSchema = z.object({
+    code: z.string(),
+    name: z.string(),
+    latitude: z.number(),
+    longitude: z.number(),
+    category: z.string().optional(),
+});
+
+export const DriverSchema = z.object({
+    id: z.string().uuid().optional(),
+    driverCode: z.string(),
+    name: z.string(),
+    email: z.string().email(),
+    phone: z.string(),
+    plateNumber: z.string(),
+    vehicleType: z.string(),
+    status: z.string(),
+    rating: z.number().optional(),
+    currentLocation: LocationSchema.optional().nullable(),
+});
+
+export const OrderSchema = z.object({
+    id: z.string().uuid(),
+    orderCode: z.string(),
+    studentName: z.string(),
+    pickupLocation: z.string().nullable().transform(v => v ?? ""),
+    pickupLocationCode: z.string().nullable().transform(v => v ?? ""),
+    deliveryLocation: z.string().nullable().transform(v => v ?? ""),
+    deliveryLocationCode: z.string().nullable().transform(v => v ?? ""),
+    priority: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    description: z.string().optional(),
+    requiresCare: z.boolean(),
+    offerPrice: z.number().optional(),
+    status: z.nativeEnum(OrderStatus),
+    assignedDriver: z.string().nullable().optional().transform(v => v ?? undefined),
+    // Aggressively relax validation to prevent crashes.
+    // Backend might be sending ISO string OR numeric timestamp.
+    orderTime: z.union([z.string(), z.number(), z.date()]).nullable().optional(),
+    createdAt: z.string().datetime({ offset: true }).optional(),
+    updatedAt: z.string().datetime({ offset: true }).optional(),
+});
+
+export const OrdersResponseSchema = z.object({
+    orders: z.array(OrderSchema),
+    count: z.number().optional(), // Backend sends count
+    total: z.number().optional(),
+    page: z.number().optional(),
+    pageSize: z.number().optional(),
+}).transform(data => ({
+    orders: data.orders,
+    // Ensure frontend contract is met by defaulting missing fields
+    total: data.total ?? data.count ?? data.orders.length,
+    page: data.page ?? 1,
+    pageSize: data.pageSize ?? Math.max(data.orders.length, 10),
+    count: data.count ?? data.orders.length
+}));
+
+// ==========================================
 // API Configuration
 // ==========================================
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+export const API_BASE_URL = (() => {
+    const url = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (!url && process.env.NODE_ENV === 'production') {
+        throw new Error('NEXT_PUBLIC_API_BASE_URL is not defined in production environment');
+    }
+    return url || 'http://localhost:8080';
+})();
 
 class ApiClient {
     private baseUrl: string;
@@ -36,9 +104,15 @@ class ApiClient {
         endpoint: string,
         options: RequestInit = {}
     ): Promise<T> {
+        // Fallback to localStorage if token is missing (handles page refreshes/race conditions)
+        let activeToken = this.token;
+        if (!activeToken && typeof window !== 'undefined') {
+            activeToken = localStorage.getItem('um_delivery_token');
+        }
+
         const headers: HeadersInit = {
             'Content-Type': 'application/json',
-            ...(this.token && { Authorization: `Bearer ${this.token}` }),
+            ...(activeToken && { Authorization: `Bearer ${activeToken}` }),
             ...options.headers,
         };
 
@@ -48,9 +122,28 @@ class ApiClient {
                 headers,
             });
 
+            if (response.status === 204) {
+                return {} as T;
+            }
+
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.message || `HTTP ${response.status}`);
+
+                // Check specifically for 403 to help debugging
+                if (response.status === 403) {
+                    console.error('[API] Access Denied (403). Token:', activeToken);
+                    if (typeof window !== 'undefined') {
+                        localStorage.removeItem('um_delivery_token');
+                        localStorage.removeItem('um_delivery_user');
+                    }
+                }
+
+                if (response.status === 409) {
+                    // Concurrency Error
+                    throw new Error("CONCURRENCY_ERROR: Data was updated by another user.");
+                }
+
+                throw new Error(errorData.message || errorData.error || `HTTP ${response.status}`);
             }
 
             return await response.json();
@@ -211,11 +304,30 @@ class ApiClient {
         return this.request<Driver>(`/drivers/${id}`);
     }
 
-    async getDriverOrders(driverCode?: string): Promise<OrdersResponse> {
-        if (driverCode) {
-            return this.request<OrdersResponse>(`/orders?driverCode=${driverCode}`);
+    async getDriverOrders(driverIdOrCode?: string): Promise<OrdersResponse> {
+        if (!driverIdOrCode) {
+            // Safety: Return empty list if no identifier provided (prevents leaking all orders)
+            return { orders: [], total: 0, page: 1, pageSize: 10 };
         }
-        return this.request<OrdersResponse>('/orders'); // Fallback
+
+        // Check if input looks like a UUID (simple length check or hyphen check)
+        const isUuid = driverIdOrCode.length > 20 && driverIdOrCode.includes('-');
+
+        if (isUuid) {
+            const data = await this.request<OrdersResponse>(`/orders?driverId=${driverIdOrCode}`);
+            try {
+                return OrdersResponseSchema.parse(data);
+            } catch (e) {
+                console.error("Zod Validation Error in getDriverOrders:", e);
+                // Return data anyway to not break UI if schema mismatch is minor, but log it.
+                // Or throw? Principal Engineer decision: Fail fast in Dev, Log in Prod.
+                // For now, let's throw to ensure strict contract.
+                throw e;
+            }
+        } else {
+            const data = await this.request<OrdersResponse>(`/orders?driverCode=${driverIdOrCode}`);
+            return OrdersResponseSchema.parse(data);
+        }
     }
 
     async addDriver(data: {

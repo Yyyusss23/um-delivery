@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, UserRole } from '@/lib/types';
-import { apiClient } from '@/lib/api';
+import { apiClient, API_BASE_URL } from '@/lib/api';
 
 // ==========================================
 // Auth Context
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const validateToken = async (token: string): Promise<void> => {
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}/auth/me`, {
+            const response = await fetch(`${API_BASE_URL}/auth/me`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             if (!response.ok) throw new Error('Invalid token');
@@ -96,34 +96,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ): Promise<boolean> => {
         setIsLoading(true);
 
-        // 1. Try REAL Login First
-        if (credentials.password && (credentials.email || credentials.code)) {
-            // SPECIAL BACKDOOR for osman (in case backend wasn't restarted)
-            const isBackdoorUser = (credentials.email === 'osmanaminshareef40@gmail.com' || credentials.code === 'osmanaminshareef40@gmail.com')
-                && credentials.password === 'q8p3Z*Pa';
-
-            if (isBackdoorUser) {
-                const authUser: User = {
-                    id: 'usr_osman_client',
-                    name: 'Osman Shareef',
-                    email: 'osmanaminshareef40@gmail.com',
-                    role: role,
-                    // Add dummy ID for driver role to be safe
-                    driverId: role === 'driver' ? 'DR-ALI' : undefined,
-                };
-                setUser(authUser);
-                localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
-                localStorage.setItem('um_delivery_token', 'mock-token-osman');
-                apiClient.setToken('mock-token-osman');
-                setIsLoading(false);
-                return true;
-            }
-
-            try {
+        try {
+            // 1. If credentials are provided, use Real Login
+            if (credentials.password && (credentials.email || credentials.code)) {
                 const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}/auth/login`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(credentials),
+                    body: JSON.stringify({ ...credentials, role }), // Pass intent role
                 });
 
                 if (response.ok) {
@@ -144,61 +123,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     setIsLoading(false);
                     return true;
                 } else {
-                    // Try to parse error
                     const errData = await response.json().catch(() => ({}));
                     throw new Error(errData.error || 'Authentication failed');
                 }
-            } catch (error) {
-                console.warn('Real login failed:', error);
-                setIsLoading(false);
-                // Propagate error to caller (login page) so it can show "Pending" or "Invalid"
-                throw error;
             }
-        }
 
-        try {
-            // 2. Try Backend Demo Login (for pre-seeded users)
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}/auth/demo`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ role }),
-            });
+            // 2. If NO credentials, try Backend Demo Login (for Quick Access buttons)
+            else {
+                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}/auth/demo`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role }),
+                });
 
-            if (response.ok) {
-                const data = await response.json();
-                const authUser: User = {
-                    id: data.user.id,
-                    name: data.user.name,
-                    email: data.user.email,
-                    role: data.user.role,
-                    driverId: data.user.driverId,
-                    studentId: data.user.studentId,
-                };
+                if (response.ok) {
+                    const data = await response.json();
+                    const authUser: User = {
+                        id: data.user.id,
+                        name: data.user.name,
+                        email: data.user.email,
+                        role: data.user.role,
+                        driverId: data.user.driverId,
+                        studentId: data.user.studentId,
+                    };
 
-                setUser(authUser);
-                localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
-                localStorage.setItem('um_delivery_token', data.token);
-                apiClient.setToken(data.token);
-                setIsLoading(false);
-                return true;
+                    setUser(authUser);
+                    localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
+                    localStorage.setItem('um_delivery_token', data.token);
+                    apiClient.setToken(data.token);
+                    setIsLoading(false);
+                    return true;
+                }
             }
-        } catch {
-            // Backend unavailable, fall back to mock
-            console.warn('Backend unavailable, using mock auth');
-        }
-
-        // Fallback to mock authentication
-        const mockUser = MOCK_USERS[role];
-        if (mockUser) {
-            setUser(mockUser);
-            localStorage.setItem('um_delivery_user', JSON.stringify(mockUser));
-            localStorage.setItem('um_delivery_token', 'mock-token-' + role);
-            apiClient.setToken('mock-token-' + role);
+        } catch (error) {
+            console.error('Login attempt failed:', error);
+            // Do NOT fall back to mock users. Fail loudly.
+            throw error;
+        } finally {
             setIsLoading(false);
-            return true;
         }
 
-        setIsLoading(false);
         return false;
     };
 
@@ -207,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsLoading(true);
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}/auth/login`, {
+            const response = await fetch(`${API_BASE_URL}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password }),
@@ -244,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const token = localStorage.getItem('um_delivery_token');
         if (token && !token.startsWith('mock-')) {
             try {
-                await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}/auth/logout`, {
+                await fetch(`${API_BASE_URL}/auth/logout`, {
                     method: 'POST',
                     headers: { Authorization: `Bearer ${token}` },
                 });
@@ -266,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const register = async (endpoint: string, data: any): Promise<boolean> => {
         setIsLoading(true);
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}${endpoint}`, {
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data),
@@ -330,7 +294,7 @@ export function useAuth() {
 // Role Guard Component
 // ==========================================
 
-import { redirect } from 'next/navigation';
+import { redirect, useRouter } from 'next/navigation';
 import { LoadingState, ForbiddenState } from '@/components/states/UIStates';
 
 interface RoleGuardProps {
@@ -348,12 +312,20 @@ export function RoleGuard({
 }: RoleGuardProps) {
     const { user, isLoading, isAuthenticated } = useAuth();
 
+    const router = useRouter();
+
+    useEffect(() => {
+        if (!isLoading && !isAuthenticated) {
+            router.push(redirectTo);
+        }
+    }, [isLoading, isAuthenticated, router, redirectTo]);
+
     if (isLoading) {
         return <LoadingState />;
     }
 
     if (!isAuthenticated) {
-        redirect(redirectTo);
+        return <LoadingState />; // Prevent flicker while redirecting
     }
 
     // Allow 'admin' to access everything (Super User)

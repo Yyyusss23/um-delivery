@@ -254,7 +254,7 @@ export default function OrderDetailPage() {
                 message={`Reassign order ${order.orderCode} from ${order.assignedDriver}? The current driver will be notified.`}
                 confirmText="Go to Dispatch"
                 onConfirm={() => {
-                    router.push('/dispatch');
+                    router.push(`/dispatch?orderId=${order.id}`);
                 }}
                 onCancel={() => setShowReassignDialog(false)}
             />

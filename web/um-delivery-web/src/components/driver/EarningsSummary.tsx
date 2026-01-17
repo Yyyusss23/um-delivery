@@ -20,12 +20,9 @@ export function EarningsSummary({ driverCode }: { driverCode?: string }) {
     useEffect(() => {
         const fetchEarnings = async () => {
             try {
-                // Fetch all orders
-                const ordersRes = await apiClient.getOrders({});
-                const allOrders = ordersRes?.orders || [];
-
-                // Filter to delivered orders
-                const orders = allOrders.filter((o: any) => o.status === 'delivered');
+                // Fetch driver orders specifically (using new safe method)
+                const ordersRes = await apiClient.getDriverOrders(driverCode);
+                const orders = (ordersRes?.orders || []).filter((o: any) => o.status === 'delivered');
 
                 // Calculate earnings from offerPrice
                 const now = new Date();

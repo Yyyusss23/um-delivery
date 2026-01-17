@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useWebSocket } from '@/hooks/useWebSocket';
 
 // ==========================================
 // Driver Dashboard Page
@@ -74,10 +75,16 @@ export default function DriverDashboardPage() {
 
     useEffect(() => {
         fetchAllData();
-        // Poll every 15 seconds
+        // Poll every 15 seconds (Fallback)
         const interval = setInterval(fetchAllData, 15000);
         return () => clearInterval(interval);
     }, [fetchAllData]);
+
+    // WebSocket Integration
+    useWebSocket(() => {
+        // When a new order event comes in, refresh the list immediately
+        fetchAllData();
+    });
 
     // Current active orders (My Orders)
     // Supports multiple orders!

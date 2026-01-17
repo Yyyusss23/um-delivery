@@ -39,6 +39,10 @@ public class OrderEntity {
     @JoinColumn(name = "assigned_driver_id")
     private DriverEntity assignedDriver;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sender_id")
+    private UserEntity sender;
+
     @Column(name = "description")
     private String description;
 
@@ -56,6 +60,10 @@ public class OrderEntity {
 
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
+
+    @Version
+    @Column(name = "version")
+    private Integer version;
 
     @PrePersist
     protected void onCreate() {
@@ -134,6 +142,14 @@ public class OrderEntity {
 
     public void setAssignedDriver(DriverEntity assignedDriver) {
         this.assignedDriver = assignedDriver;
+    }
+
+    public UserEntity getSender() {
+        return sender;
+    }
+
+    public void setSender(UserEntity sender) {
+        this.sender = sender;
     }
 
     public Long getOrderTime() {

@@ -1,23 +1,56 @@
-# UM Delivery - PostgreSQL Database
-
+# UM Delivery - Full Stack Deployment (Local)
 services:
-  postgres:
-    image: postgres:15-alpine
+  db:
+    image: postgres:15
     container_name: umdelivery-db
     environment:
-      POSTGRES_DB: umdelivery
-      POSTGRES_USER: umdelivery
-      POSTGRES_PASSWORD: umdelivery
+      POSTGRES_DB: ${POSTGRES_DB:-umdelivery}
+      POSTGRES_USER: ${POSTGRES_USER:-umdelivery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-umdelivery}
     ports:
-      - "5433:5432"
+      - "5433:5432" # Exposed on 5433 to avoid conflicts with local Postgres
     volumes:
-      - ./docker/db/init:/docker-entrypoint-initdb.d
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U umdelivery -d umdelivery" ]
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: umdelivery-api
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-umdelivery}
+      POSTGRES_USER: ${POSTGRES_USER:-umdelivery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-umdelivery}
+      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-osmanaminshareef40@gmail.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-q8p3Z*Pa}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web/um-delivery-web
+    container_name: umdelivery-web
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8080}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
 
 volumes:
   postgres_data:

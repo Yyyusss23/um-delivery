@@ -16,7 +16,7 @@ export function SenderNav() {
     const { user, logout } = useAuth();
 
     return (
-        <header className="fixed top-0 left-0 right-0 glass-panel z-40">
+        <header className="fixed top-0 left-0 right-0 bg-white border-b border-slate-200 shadow-sm z-40">
             <div className="max-w-4xl mx-auto px-4 py-3">
                 <div className="flex items-center justify-between">
                     {/* Logo */}

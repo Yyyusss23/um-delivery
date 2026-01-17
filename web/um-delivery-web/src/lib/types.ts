@@ -28,7 +28,7 @@ export interface Order {
     priority: Priority;
     assignedDriver?: string;
     assignedDriverCode?: string;
-    orderTime: string;
+    orderTime?: string;
     assignedTime?: string;
     pickedUpTime?: string;
     deliveredTime?: string;
@@ -76,6 +76,7 @@ export interface OrderTrack {
     pickupCoords: { lat: number; lng: number };
     deliveryCoords: { lat: number; lng: number };
     estimatedArrival?: string;
+    etaMessage?: string;
     routePath?: Array<{ lat: number; lng: number }>;
     description?: string;
     requiresCare?: boolean;
