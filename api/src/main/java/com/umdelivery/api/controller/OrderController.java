@@ -38,7 +38,7 @@ public class OrderController {
             PersistenceService persistenceService,
             RatingRepository ratingRepository,
             com.umdelivery.api.service.BidService bidService,
-            com.umdelivery.api.service.BidService bidService,
+
             com.umdelivery.api.repository.UserRepository userRepository,
             org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate) {
         this.orderRepository = orderRepository;
