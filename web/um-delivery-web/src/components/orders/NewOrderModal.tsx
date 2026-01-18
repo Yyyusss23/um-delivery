@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { Location } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
+import { LocationSearch } from '@/components/locations/LocationSearch';
 
 interface NewOrderModalProps {
     open: boolean;
@@ -105,39 +106,33 @@ export function NewOrderModal({ open, onClose, onCreated }: NewOrderModalProps) 
                     </div>
 
                     {/* Pickup Location */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    <div className="space-y-1.5 align-top">
+                        <label className="block text-sm font-medium text-slate-700">
                             Pickup Location
                         </label>
-                        <select
-                            value={pickupLocationCode}
-                            onChange={(e) => setPickupLocationCode(e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
-                        >
-                            {locations.map((loc) => (
-                                <option key={loc.code} value={loc.code}>
-                                    {loc.name}
-                                </option>
-                            ))}
-                        </select>
+                        <div className="z-20 relative">
+                            <LocationSearch
+                                locations={locations}
+                                value={locations.find(l => l.code === pickupLocationCode)?.name || pickupLocationCode}
+                                onSelect={(loc) => setPickupLocationCode(loc.code)}
+                                placeholder="Search pickup point (e.g. Faculty, KKO)"
+                            />
+                        </div>
                     </div>
 
                     {/* Delivery Location */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    <div className="space-y-1.5 align-top">
+                        <label className="block text-sm font-medium text-slate-700">
                             Delivery Location
                         </label>
-                        <select
-                            value={deliveryLocationCode}
-                            onChange={(e) => setDeliveryLocationCode(e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
-                        >
-                            {locations.map((loc) => (
-                                <option key={loc.code} value={loc.code}>
-                                    {loc.name}
-                                </option>
-                            ))}
-                        </select>
+                        <div className="z-10 relative">
+                            <LocationSearch
+                                locations={locations}
+                                value={locations.find(l => l.code === deliveryLocationCode)?.name || deliveryLocationCode}
+                                onSelect={(loc) => setDeliveryLocationCode(loc.code)}
+                                placeholder="Search delivery point (e.g. Library, Complex)"
+                            />
+                        </div>
                     </div>
 
                     {/* Priority */}

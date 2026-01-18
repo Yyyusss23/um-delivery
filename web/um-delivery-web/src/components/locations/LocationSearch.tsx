@@ -32,6 +32,33 @@ export function LocationSearch({ locations, onSelect, value, placeholder }: Loca
         }
     }, [value]);
 
+    // English -> Malay Mapping for "AI" Translation
+    const TYPE_ALIASES: Record<string, string[]> = {
+        'library': ['perpustakaan'],
+        'faculty': ['fakulti'],
+        'college': ['kolej', 'residential', 'asrama'],
+        'hall': ['dewan'],
+        'complex': ['kompleks'],
+        'center': ['pusat'],
+        'centre': ['pusat'],
+        'academy': ['akademi'],
+        'institute': ['institut'],
+        'engineering': ['kejuruteraan'],
+        'science': ['sains'],
+        'computer': ['komputer'],
+        'islamic': ['islam'],
+        'malay': ['melayu'],
+        'built': ['bina'],
+        'environment': ['alam'],
+        'language': ['bahasa'],
+        'medicine': ['perubatan'],
+        'law': ['undang'],
+        'economics': ['ekonomi'],
+        'business': ['perniagaan'],
+        'education': ['pendidikan'],
+        'arts': ['seni'],
+    };
+
     // AI/Fuzzy Search Logic
     useEffect(() => {
         if (!query.trim()) {
@@ -40,9 +67,22 @@ export function LocationSearch({ locations, onSelect, value, placeholder }: Loca
         }
 
         const lowerQuery = query.toLowerCase();
+        // Expand query with Malay aliases
+        let expandedTerms = lowerQuery.split(/\s+/).filter(t => t.length > 0);
 
-        // Split query into terms for smarter matching
-        const terms = lowerQuery.split(/\s+/).filter(t => t.length > 0);
+        // Add Malay equivalents to the search terms
+        const originalTermCount = expandedTerms.length;
+        for (let i = 0; i < originalTermCount; i++) {
+            const term = expandedTerms[i];
+            for (const [eng, malayList] of Object.entries(TYPE_ALIASES)) {
+                if (eng.startsWith(term) || term.startsWith(eng)) { // Prefix matching
+                    expandedTerms.push(...malayList);
+                }
+            }
+        }
+
+        // Dedupe
+        expandedTerms = Array.from(new Set(expandedTerms));
 
         const matched = locations.filter(loc => {
             const lowerName = loc.name.toLowerCase();
@@ -51,7 +91,6 @@ export function LocationSearch({ locations, onSelect, value, placeholder }: Loca
 
             // 1. Exact Type Match (e.g. user types "food" or "cafe")
             if ((lowerQuery === 'food' || lowerQuery === 'cafe') && loc.type === 'food') return true;
-            if (lowerQuery === 'college' && loc.type === 'residential') return true;
 
             // 2. Score-based matching
             let score = 0;
@@ -63,22 +102,41 @@ export function LocationSearch({ locations, onSelect, value, placeholder }: Loca
 
             // Term matching (fuzzy simulation)
             let termsMatched = 0;
-            for (const term of terms) {
+            // Check if ANY of the expanded terms (English OR Malay) match
+            for (const term of expandedTerms) {
                 if (lowerName.includes(term) || lowerCode.includes(term) || lowerType.includes(term)) {
-                    termsMatched++;
+                    score += 2;
                 }
             }
 
-            if (termsMatched === terms.length && terms.length > 0) score += 5;
+            // Check original terms specifically to ensure relevance
+            const originalTerms = lowerQuery.split(/\s+/).filter(t => t.length > 0);
+            let matchesOriginalIntent = false;
+            for (const term of originalTerms) {
+                // Direct match
+                if (lowerName.includes(term) || lowerCode.includes(term)) {
+                    matchesOriginalIntent = true;
+                }
+                // Alias match verification
+                for (const [eng, malayList] of Object.entries(TYPE_ALIASES)) {
+                    if (eng.startsWith(term)) {
+                        // User typed "engin", does name contain "kejuruteraan"?
+                        if (malayList.some(m => lowerName.includes(m))) matchesOriginalIntent = true;
+                    }
+                }
+            }
 
-            // Return true if score is high enough or rudimentary match
-            return score > 0 || (termsMatched > 0); // relaxed for now
+            if (score > 0 || matchesOriginalIntent) return true;
+            return false;
         }).sort((a, b) => {
             // Prioritize exact name starts
-            const aStarts = a.name.toLowerCase().startsWith(lowerQuery);
-            const bStarts = b.name.toLowerCase().startsWith(lowerQuery);
-            if (aStarts && !bStarts) return -1;
-            if (!aStarts && bStarts) return 1;
+            const aName = a.name.toLowerCase();
+            const bName = b.name.toLowerCase();
+
+            // Exact starts with query
+            if (aName.startsWith(lowerQuery) && !bName.startsWith(lowerQuery)) return -1;
+            if (!aName.startsWith(lowerQuery) && bName.startsWith(lowerQuery)) return 1;
+
             return 0;
         });
 
