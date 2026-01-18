@@ -23,6 +23,8 @@ public class OsmLocationService {
     private static final Logger logger = Logger.getLogger(OsmLocationService.class.getName());
 
     private final LocationRepository locationRepository;
+    private final com.umdelivery.api.repository.OrderRepository orderRepository;
+    private final com.umdelivery.api.repository.RatingRepository ratingRepository;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
@@ -44,16 +46,17 @@ public class OsmLocationService {
     @Value("${mapping.um.bbox.east:101.6650}")
     private double bboxEast;
 
-    public OsmLocationService(LocationRepository locationRepository) {
+    public OsmLocationService(
+            LocationRepository locationRepository,
+            com.umdelivery.api.repository.OrderRepository orderRepository,
+            com.umdelivery.api.repository.RatingRepository ratingRepository) {
         this.locationRepository = locationRepository;
+        this.orderRepository = orderRepository;
+        this.ratingRepository = ratingRepository;
         this.restTemplate = new RestTemplate();
         this.objectMapper = new ObjectMapper();
     }
 
-    /**
-     * Sync locations from Overpass API.
-     * Returns summary of inserted/updated/skipped counts.
-     */
     /**
      * Sync locations from Overpass API.
      * Returns summary of inserted/updated/skipped counts.
@@ -65,8 +68,24 @@ public class OsmLocationService {
         logger.info("Starting Overpass sync for UM campus... (Clear previous: " + clearBeforeSync + ")");
 
         if (clearBeforeSync) {
-            locationRepository.deleteAll();
-            logger.info("Cleared all existing locations.");
+            try {
+                // Delete in order to satisfy foreign key constraints
+                logger.info("Deleting all ratings...");
+                ratingRepository.deleteAll();
+
+                logger.info("Deleting all orders...");
+                orderRepository.deleteAll();
+
+                logger.info("Deleting all locations...");
+                locationRepository.deleteAll();
+
+                logger.info("Database cleaned successfully.");
+            } catch (Exception e) {
+                logger.severe("Failed to clear database: " + e.getMessage());
+                SyncResult errorResult = new SyncResult();
+                errorResult.error = "Failed to clear database: " + e.getMessage();
+                return errorResult;
+            }
         }
 
         SyncResult result = new SyncResult();
