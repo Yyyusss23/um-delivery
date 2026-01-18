@@ -57,6 +57,7 @@ public class DatabaseSeeder {
 
         /**
          * Seed minimal known UM landmarks for dev/demo.
+         * Coordinates verified from OpenStreetMap for Universiti Malaya, KL.
          * Full location data comes from admin-triggered OSM sync.
          */
         private void seedMinimalLocations(LocationRepository repo) {
@@ -65,17 +66,26 @@ public class DatabaseSeeder {
                         return;
                 }
 
-                // Key UM landmarks with approximate coordinates
-                addLocation(repo, "FSKTM", "Faculty of Computer Science & IT", "academic", 3.1198, 101.6532);
-                addLocation(repo, "KK1", "Kolej Kediaman Pertama", "residential", 3.1205, 101.6540);
-                addLocation(repo, "KK3", "Kolej Kediaman Ketiga", "residential", 3.1215, 101.6550);
-                addLocation(repo, "KK5", "Kolej Kediaman Kelima", "residential", 3.1185, 101.6525);
-                addLocation(repo, "LIBRARY", "Perpustakaan Utama", "facility", 3.1210, 101.6550);
-                addLocation(repo, "DTC", "Dewan Tunku Canselor", "facility", 3.1235, 101.6535);
-                addLocation(repo, "FC-MAIN", "Food Court Utama", "food", 3.1200, 101.6560);
-                addLocation(repo, "FEP", "Faculty of Economics", "academic", 3.1225, 101.6540);
-                addLocation(repo, "ENGINEERING", "Faculty of Engineering", "academic", 3.1155, 101.6500);
-                addLocation(repo, "LAW", "Faculty of Law", "academic", 3.1245, 101.6560);
+                // Key UM landmarks with verified coordinates (from OSM)
+                // FSKTM - Faculty of Computer Science & IT
+                addLocation(repo, "FSKTM", "Faculty of Computer Science & IT", "academic", 3.1217, 101.6549);
+
+                // Residential Colleges (Kolej Kediaman)
+                addLocation(repo, "KK1", "Kolej Kediaman Pertama", "residential", 3.1272, 101.6507);
+                addLocation(repo, "KK3", "Kolej Kediaman Ketiga", "residential", 3.1288, 101.6530);
+                addLocation(repo, "KK5", "Kolej Kediaman Kelima", "residential", 3.1304, 101.6475);
+                addLocation(repo, "KK12", "Kolej Kediaman Ke-12", "residential", 3.1168, 101.6600);
+
+                // Facilities
+                addLocation(repo, "LIBRARY", "Perpustakaan Utama UM", "facility", 3.1218, 101.6533);
+                addLocation(repo, "DTC", "Dewan Tunku Canselor", "facility", 3.1205, 101.6560);
+
+                // Food
+                addLocation(repo, "KPS-CAFE", "KPS Cafeteria", "food", 3.1223, 101.6541);
+
+                // Academic Buildings
+                addLocation(repo, "FEP", "Faculty of Economics & Administration", "academic", 3.1197, 101.6571);
+                addLocation(repo, "ENGINEERING", "Faculty of Engineering", "academic", 3.1180, 101.6555);
 
                 logger.info("MINIMAL LOCATIONS SEEDED: " + repo.count() + " (run /admin/osm/sync for full OSM data)");
         }
