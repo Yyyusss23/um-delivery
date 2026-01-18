@@ -34,7 +34,7 @@ public class OsmLocationService {
     @Value("${mapping.overpass.url:https://overpass-api.de/api/interpreter}")
     private String overpassUrl;
 
-    @Value("${mapping.overpass.timeout-seconds:30}")
+    @Value("${mapping.overpass.timeout-seconds:90}")
     private int overpassTimeout;
 
     @Value("${mapping.um.bbox.south:3.1100}")
@@ -75,50 +75,16 @@ public class OsmLocationService {
      * @param clearBeforeSync If true, deletes all existing locations before
      *                        syncing.
      */
-    @Transactional
+    // Transactional annotation removed here to allow clearDatabase() to commit
+    // independently
     public SyncResult syncFromOverpass(boolean clearBeforeSync) {
         logger.info("Starting Overpass sync for UM campus... (Clear previous: " + clearBeforeSync + ")");
 
         if (clearBeforeSync) {
             try {
-                // 1. Unlink drivers from locations (set currentLocation = null)
-                logger.info("Unlinking drivers from locations...");
-                Iterable<com.umdelivery.api.entity.DriverEntity> drivers = driverRepository.findAll();
-                for (com.umdelivery.api.entity.DriverEntity driver : drivers) {
-                    if (driver.getCurrentLocation() != null) {
-                        driver.setCurrentLocation(null);
-                    }
-                }
-                driverRepository.saveAll(drivers);
-
-                // 2. Delete Dispatch Events (reference Orders)
-                logger.info("Deleting all dispatch events...");
-                dispatchEventRepository.deleteAllInBatch();
-
-                // 3. Delete Bids (reference Orders)
-                logger.info("Deleting all bids...");
-                bidRepository.deleteAllInBatch();
-
-                // 4. Delete Ratings (reference Orders)
-                logger.info("Deleting all ratings...");
-                ratingRepository.deleteAllInBatch();
-
-                // 5. Delete Orders (reference Locations)
-                logger.info("Deleting all orders...");
-                orderRepository.deleteAllInBatch();
-
-                // 6. Delete Routes (reference Locations)
-                logger.info("Deleting all routes...");
-                routeRepository.deleteAllInBatch();
-
-                // 7. Delete Locations
-                logger.info("Deleting all locations...");
-                locationRepository.deleteAllInBatch();
-
-                logger.info("Database cleaned successfully.");
+                clearDatabase();
             } catch (Exception e) {
                 logger.severe("Failed to clear database: " + e.getMessage());
-                // Important: Mark as rollback-only or throw to trigger rollback
                 throw new RuntimeException("Failed to clear database: " + e.getMessage(), e);
             }
         }
@@ -155,6 +121,45 @@ public class OsmLocationService {
         }
 
         return result;
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    protected void clearDatabase() {
+        // 1. Unlink drivers from locations (set currentLocation = null)
+        logger.info("Unlinking drivers from locations...");
+        Iterable<com.umdelivery.api.entity.DriverEntity> drivers = driverRepository.findAll();
+        for (com.umdelivery.api.entity.DriverEntity driver : drivers) {
+            if (driver.getCurrentLocation() != null) {
+                driver.setCurrentLocation(null);
+            }
+        }
+        driverRepository.saveAll(drivers);
+
+        // 2. Delete Dispatch Events (reference Orders)
+        logger.info("Deleting all dispatch events...");
+        dispatchEventRepository.deleteAllInBatch();
+
+        // 3. Delete Bids (reference Orders)
+        logger.info("Deleting all bids...");
+        bidRepository.deleteAllInBatch();
+
+        // 4. Delete Ratings (reference Orders)
+        logger.info("Deleting all ratings...");
+        ratingRepository.deleteAllInBatch();
+
+        // 5. Delete Orders (reference Locations)
+        logger.info("Deleting all orders...");
+        orderRepository.deleteAllInBatch();
+
+        // 6. Delete Routes (reference Locations)
+        logger.info("Deleting all routes...");
+        routeRepository.deleteAllInBatch();
+
+        // 7. Delete Locations
+        logger.info("Deleting all locations...");
+        locationRepository.deleteAllInBatch();
+
+        logger.info("Database cleaned successfully.");
     }
 
     /**
