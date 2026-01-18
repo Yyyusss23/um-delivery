@@ -45,6 +45,8 @@ public class SecurityConfig {
                         // Map and routing endpoints (public for frontend)
                         .requestMatchers("/locations/**").permitAll()
                         .requestMatchers("/route/**").permitAll()
+                        // Admin OSM sync (protected by X-Admin-Secret header, not JWT)
+                        .requestMatchers("/admin/osm/**").permitAll()
                         // Swagger/OpenAPI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         // All other requests -> Authenticated
