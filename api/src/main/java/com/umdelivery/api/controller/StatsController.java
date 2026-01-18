@@ -11,10 +11,13 @@ import java.util.Map;
 public class StatsController {
 
     private final PersistenceService persistenceService;
+    private final com.umdelivery.api.service.CurrentUserService currentUserService;
 
     @Autowired
-    public StatsController(PersistenceService persistenceService) {
+    public StatsController(PersistenceService persistenceService,
+            com.umdelivery.api.service.CurrentUserService currentUserService) {
         this.persistenceService = persistenceService;
+        this.currentUserService = currentUserService;
     }
 
     /**
@@ -22,22 +25,34 @@ public class StatsController {
      * Keeps backward compatibility with existing frontend.
      */
     @GetMapping
-    public Map<String, Object> getStats() {
-        return persistenceService.getSummaryStats();
+    public org.springframework.http.ResponseEntity<Map<String, Object>> getStats() {
+        if (!currentUserService.isAdmin()) {
+            return org.springframework.http.ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+        }
+        return org.springframework.http.ResponseEntity.ok(persistenceService.getSummaryStats());
     }
 
     @GetMapping("/revenue")
-    public List<Map<String, Object>> getRevenueStats() {
-        return persistenceService.getRevenueStats();
+    public org.springframework.http.ResponseEntity<Object> getRevenueStats() {
+        if (!currentUserService.isAdmin()) {
+            return org.springframework.http.ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+        }
+        return org.springframework.http.ResponseEntity.ok(persistenceService.getRevenueStats());
     }
 
     @GetMapping("/activity")
-    public List<Map<String, Object>> getActivityStats() {
-        return persistenceService.getActivityStats();
+    public org.springframework.http.ResponseEntity<Object> getActivityStats() {
+        if (!currentUserService.isAdmin()) {
+            return org.springframework.http.ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+        }
+        return org.springframework.http.ResponseEntity.ok(persistenceService.getActivityStats());
     }
 
     @GetMapping("/performance")
-    public List<Map<String, Object>> getDriverPerformance() {
-        return persistenceService.getDriverPerformance();
+    public org.springframework.http.ResponseEntity<Object> getDriverPerformance() {
+        if (!currentUserService.isAdmin()) {
+            return org.springframework.http.ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+        }
+        return org.springframework.http.ResponseEntity.ok(persistenceService.getDriverPerformance());
     }
 }

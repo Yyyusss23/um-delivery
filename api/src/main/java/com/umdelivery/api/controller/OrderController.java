@@ -63,43 +63,42 @@ public class OrderController {
             @RequestParam(required = false) String driverId) {
 
         List<OrderEntity> orders;
+        boolean isAdmin = currentUserService.isAdmin();
 
-        // Student Logic: Manual Filter if driverId provided?
-        // Or Repo? using Repo for reliability now.
-        if (driverId != null && !driverId.isEmpty()) {
-            // Validate UUID
-            try {
-                UUID dId = UUID.fromString(driverId);
-                // Security Test fix:
-                // If I request driverId, I must BE that driver or Admin.
-                // Otherwise I should only see MY orders? or return 403?
-                // The Audit said: "Refactor ... to remove driverId param".
-                // But this is the GET endpoint.
-                // If I search by driverId, I should verify permissions.
+        if (isAdmin) {
+            // Admin can see everything or filter anything
+            if (driverId != null && !driverId.isEmpty()) {
+                try {
+                    orders = orderRepository.findByAssignedDriverIdWithRelations(UUID.fromString(driverId));
+                } catch (IllegalArgumentException e) {
+                    return ResponseEntity.badRequest().body(Map.of("error", "Invalid driverId"));
+                }
+            } else if (status != null && !status.isEmpty()) {
+                orders = orderRepository.findByStatusOrderByPriorityAscOrderTimeAsc(status);
+            } else {
+                orders = orderRepository.findAllWithRelations();
+            }
+        } else {
+            // Regular User (Sender or Driver)
+            // MUST ONLY see their own orders or orders assigned to them
+            com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser()
+                    .orElseThrow(() -> new IllegalStateException("User not authenticated"));
 
-                boolean isAdmin = currentUserService.isAdmin();
-                com.umdelivery.api.entity.DriverEntity current = currentUserService.getCurrentDriver().orElse(null);
+            // Use the specific repository method that handles ownership or assignment
+            orders = orderRepository.findBySenderIdOrAssignedToUserWithRelations(currentUser.getId());
 
-                if (!isAdmin) {
-                    if (current == null || !current.getId().equals(dId)) {
-                        // PREVENT HORIZONTAL ESCALATION
-                        // Return empty list or 403. Test expected 200 OK with empty list?
-                        // "Implementation change: Filters data (returns 200) instead of blocking"
-                        return ResponseEntity.ok(Map.of("orders", List.of()));
+            // Client-side filtering simulation if status provided (since we fetched scoped
+            // list)
+            if (status != null && !status.isEmpty()) {
+                List<OrderEntity> filtered = new ArrayList<>();
+                for (OrderEntity o : orders) {
+                    // Check status match
+                    if (status.equalsIgnoreCase(o.getStatus())) {
+                        filtered.add(o);
                     }
                 }
-
-                orders = orderRepository.findByAssignedDriverIdWithRelations(dId);
-            } catch (IllegalArgumentException e) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Invalid driverId"));
+                orders = filtered;
             }
-        } else if (status != null && !status.isEmpty()) {
-            orders = orderRepository.findByStatusOrderByPriorityAscOrderTimeAsc(status);
-        } else {
-            // Default sort
-            orders = orderRepository.findAllWithRelations();
-            // Manual Sort (Student logic simulation or just Java sort)
-            // orders.sort(...); // Skipping to rely on DB or basic list
         }
 
         List<Map<String, Object>> result = new ArrayList<>();
@@ -111,33 +110,76 @@ public class OrderController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> getOrderById(@PathVariable("id") UUID id) {
-        return orderRepository.findById(id)
-                .map(order -> ResponseEntity.ok(orderToMap(order)))
-                .orElse(ResponseEntity.notFound().build());
+        Optional<OrderEntity> orderOpt = orderRepository.findById(id);
+        if (orderOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        OrderEntity order = orderOpt.get();
+
+        // SECURITY CHECK: Admin, Sender, or Assigned Driver
+        if (!currentUserService.isAdmin()) {
+            boolean isOwner = false;
+            com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
+            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
+
+            if (currentUser != null && order.getSender() != null
+                    && order.getSender().getId().equals(currentUser.getId())) {
+                isOwner = true;
+            }
+            if (currentDriver != null && order.getAssignedDriver() != null
+                    && order.getAssignedDriver().getId().equals(currentDriver.getId())) {
+                isOwner = true;
+            }
+            if (!isOwner) {
+                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+            }
+        }
+        return ResponseEntity.ok(orderToMap(order));
     }
 
     @GetMapping("/{id}/track")
     public ResponseEntity<Map<String, Object>> trackOrder(@PathVariable("id") UUID id) {
-        return orderRepository.findById(id)
-                .map(order -> {
-                    Map<String, Object> response = new LinkedHashMap<>();
-                    response.put("order", orderToMap(order));
+        Optional<OrderEntity> orderOpt = orderRepository.findById(id);
+        if (orderOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        OrderEntity order = orderOpt.get();
 
-                    // Include Driver Location if assigned
-                    if (order.getAssignedDriver() != null && order.getAssignedDriver().getCurrentLocation() != null) {
-                        Map<String, Object> loc = new LinkedHashMap<>();
-                        loc.put("lat", order.getAssignedDriver().getCurrentLocation().getLatitude());
-                        loc.put("lng", order.getAssignedDriver().getCurrentLocation().getLongitude());
-                        response.put("driverLocation", loc);
-                    }
+        // SECURITY CHECK: Admin, Sender, or Assigned Driver
+        if (!currentUserService.isAdmin()) {
+            boolean isOwner = false;
+            com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
+            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
 
-                    // Include Path?
-                    List<String> path = persistenceService.getPathForOrder(order);
-                    response.put("path", path);
+            if (currentUser != null && order.getSender() != null
+                    && order.getSender().getId().equals(currentUser.getId())) {
+                isOwner = true;
+            }
+            if (currentDriver != null && order.getAssignedDriver() != null
+                    && order.getAssignedDriver().getId().equals(currentDriver.getId())) {
+                isOwner = true;
+            }
+            if (!isOwner) {
+                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+            }
+        }
 
-                    return ResponseEntity.ok(response);
-                })
-                .orElse(ResponseEntity.notFound().build());
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("order", orderToMap(order));
+
+        // Include Driver Location if assigned
+        if (order.getAssignedDriver() != null && order.getAssignedDriver().getCurrentLocation() != null) {
+            Map<String, Object> loc = new LinkedHashMap<>();
+            loc.put("lat", order.getAssignedDriver().getCurrentLocation().getLatitude());
+            loc.put("lng", order.getAssignedDriver().getCurrentLocation().getLongitude());
+            response.put("driverLocation", loc);
+        }
+
+        // Include Path
+        List<String> path = persistenceService.getPathForOrder(order);
+        response.put("path", path);
+
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping
@@ -355,7 +397,18 @@ public class OrderController {
     @PostMapping("/{id}/delivering")
     public ResponseEntity<Map<String, Object>> markDelivering(@PathVariable("id") UUID id) {
         try {
+            // SECURITY CHECK: Driver ownership
+            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.requireDriver();
+            OrderEntity order = orderRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+            if (order.getAssignedDriver() == null || !order.getAssignedDriver().getId().equals(currentDriver.getId())) {
+                return ResponseEntity.status(403).body(Map.of("error", "You are not assigned to this order"));
+            }
+
             return handleStatus(id, "delivering", "picked_up");
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

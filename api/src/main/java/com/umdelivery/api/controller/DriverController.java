@@ -18,17 +18,24 @@ public class DriverController {
     private final DriverRepository driverRepository;
     private final com.umdelivery.api.repository.OrderRepository orderRepository;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final com.umdelivery.api.service.CurrentUserService currentUserService;
 
     public DriverController(DriverRepository driverRepository,
             com.umdelivery.api.repository.OrderRepository orderRepository,
-            com.fasterxml.jackson.databind.ObjectMapper objectMapper) {
+            com.fasterxml.jackson.databind.ObjectMapper objectMapper,
+            com.umdelivery.api.service.CurrentUserService currentUserService) {
         this.driverRepository = driverRepository;
         this.orderRepository = orderRepository;
         this.objectMapper = objectMapper;
+        this.currentUserService = currentUserService;
     }
 
     @GetMapping
-    public Map<String, Object> getAllDrivers() {
+    public ResponseEntity<Map<String, Object>> getAllDrivers() {
+        if (!currentUserService.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
+        }
+
         Iterable<DriverEntity> drivers = driverRepository.findAll();
         List<Map<String, Object>> result = new ArrayList<>();
         for (DriverEntity d : drivers) {
@@ -37,11 +44,18 @@ public class DriverController {
             }
             result.add(driverToMap(d));
         }
-        return Map.of("drivers", result, "count", result.size());
+        return ResponseEntity.ok(Map.of("drivers", result, "count", result.size()));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> getDriver(@PathVariable("id") UUID id) {
+        // SECURITY CHECK: Admin or Self
+        if (!currentUserService.isAdmin()) {
+            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
+            if (currentDriver == null || !currentDriver.getId().equals(id)) {
+                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+            }
+        }
         return driverRepository.findById(id)
                 .map(d -> ResponseEntity.ok(driverToMap(d)))
                 .orElse(ResponseEntity.notFound().build());
@@ -51,7 +65,15 @@ public class DriverController {
      * GET /drivers/{id}/orders - Get orders assigned to driver
      */
     @GetMapping("/{id}/orders")
-    public ResponseEntity<List<Map<String, Object>>> getDriverOrders(@PathVariable("id") UUID id) {
+    public ResponseEntity<Object> getDriverOrders(@PathVariable("id") UUID id) {
+        // SECURITY CHECK: Admin or Self
+        if (!currentUserService.isAdmin()) {
+            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
+            if (currentDriver == null || !currentDriver.getId().equals(id)) {
+                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+            }
+        }
+
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
             return ResponseEntity.notFound().build();
@@ -71,6 +93,13 @@ public class DriverController {
     public ResponseEntity<Map<String, Object>> requestUpdate(
             @PathVariable("id") UUID id,
             @RequestBody Map<String, Object> updates) {
+
+        // SECURITY CHECK: Must be self
+        com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
+        if (currentDriver == null || !currentDriver.getId().equals(id)) {
+            return ResponseEntity.status(403)
+                    .body(Map.of("error", "Access denied: You can only request updates for your own profile"));
+        }
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -93,6 +122,11 @@ public class DriverController {
     public ResponseEntity<Map<String, Object>> resolveUpdate(
             @PathVariable("id") UUID id,
             @RequestBody Map<String, String> body) {
+
+        // SECURITY CHECK: Admin only
+        if (!currentUserService.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
+        }
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -198,6 +232,11 @@ public class DriverController {
 
     @PostMapping("/{id}/approve")
     public ResponseEntity<Map<String, Object>> approveDriver(@PathVariable("id") UUID id) {
+        // SECURITY CHECK: Admin only
+        if (!currentUserService.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
+        }
+
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
             return ResponseEntity.notFound().build();
@@ -210,6 +249,11 @@ public class DriverController {
 
     @PostMapping("/{id}/reject")
     public ResponseEntity<Map<String, Object>> rejectDriver(@PathVariable("id") UUID id) {
+        // SECURITY CHECK: Admin only
+        if (!currentUserService.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
+        }
+
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
             return ResponseEntity.notFound().build();
@@ -221,6 +265,11 @@ public class DriverController {
 
     @PostMapping("/{id}/ban")
     public ResponseEntity<Map<String, Object>> banDriver(@PathVariable("id") UUID id) {
+        // SECURITY CHECK: Admin only
+        if (!currentUserService.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
+        }
+
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
             return ResponseEntity.notFound().build();
@@ -231,7 +280,12 @@ public class DriverController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteDriver(@PathVariable("id") UUID id) {
+    public ResponseEntity<Object> deleteDriver(@PathVariable("id") UUID id) {
+        // SECURITY CHECK: Admin only
+        if (!currentUserService.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
+        }
+
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null) {
             return ResponseEntity.notFound().build();
@@ -252,6 +306,14 @@ public class DriverController {
     public ResponseEntity<Map<String, Object>> updateDriver(
             @PathVariable("id") UUID id,
             @RequestBody Map<String, Object> updates) {
+
+        // SECURITY CHECK: Admin or Self
+        if (!currentUserService.isAdmin()) {
+            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
+            if (currentDriver == null || !currentDriver.getId().equals(id)) {
+                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
+            }
+        }
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
