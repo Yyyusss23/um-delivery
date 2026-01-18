@@ -49,10 +49,12 @@ public class OsmLocationService {
     public OsmLocationService(
             LocationRepository locationRepository,
             com.umdelivery.api.repository.OrderRepository orderRepository,
-            com.umdelivery.api.repository.RatingRepository ratingRepository) {
+            com.umdelivery.api.repository.RatingRepository ratingRepository,
+            com.umdelivery.api.repository.BidRepository bidRepository) {
         this.locationRepository = locationRepository;
         this.orderRepository = orderRepository;
         this.ratingRepository = ratingRepository;
+        this.bidRepository = bidRepository;
         this.restTemplate = new RestTemplate();
         this.objectMapper = new ObjectMapper();
     }
@@ -70,6 +72,10 @@ public class OsmLocationService {
         if (clearBeforeSync) {
             try {
                 // Delete in order to satisfy foreign key constraints
+
+                logger.info("Deleting all bids...");
+                bidRepository.deleteAll();
+
                 logger.info("Deleting all ratings...");
                 ratingRepository.deleteAll();
 
