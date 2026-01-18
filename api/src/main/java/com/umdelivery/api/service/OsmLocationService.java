@@ -28,6 +28,8 @@ public class OsmLocationService {
     private final com.umdelivery.api.repository.RatingRepository ratingRepository;
     private final com.umdelivery.api.repository.BidRepository bidRepository;
     private final com.umdelivery.api.repository.DriverRepository driverRepository;
+    private final com.umdelivery.api.repository.DispatchEventRepository dispatchEventRepository;
+    private final com.umdelivery.api.repository.RouteRepository routeRepository;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
@@ -54,12 +56,16 @@ public class OsmLocationService {
             com.umdelivery.api.repository.OrderRepository orderRepository,
             com.umdelivery.api.repository.RatingRepository ratingRepository,
             com.umdelivery.api.repository.BidRepository bidRepository,
-            com.umdelivery.api.repository.DriverRepository driverRepository) {
+            com.umdelivery.api.repository.DriverRepository driverRepository,
+            com.umdelivery.api.repository.DispatchEventRepository dispatchEventRepository,
+            com.umdelivery.api.repository.RouteRepository routeRepository) {
         this.locationRepository = locationRepository;
         this.orderRepository = orderRepository;
         this.ratingRepository = ratingRepository;
         this.bidRepository = bidRepository;
         this.driverRepository = driverRepository;
+        this.dispatchEventRepository = dispatchEventRepository;
+        this.routeRepository = routeRepository;
         this.restTemplate = new RestTemplate();
         this.objectMapper = new ObjectMapper();
     }
@@ -87,19 +93,27 @@ public class OsmLocationService {
                 }
                 driverRepository.saveAll(drivers);
 
-                // 2. Delete Bids (reference Orders)
+                // 2. Delete Dispatch Events (reference Orders)
+                logger.info("Deleting all dispatch events...");
+                dispatchEventRepository.deleteAll();
+
+                // 3. Delete Bids (reference Orders)
                 logger.info("Deleting all bids...");
                 bidRepository.deleteAll();
 
-                // 3. Delete Ratings (reference Orders)
+                // 4. Delete Ratings (reference Orders)
                 logger.info("Deleting all ratings...");
                 ratingRepository.deleteAll();
 
-                // 4. Delete Orders (reference Locations)
+                // 5. Delete Orders (reference Locations)
                 logger.info("Deleting all orders...");
                 orderRepository.deleteAll();
 
-                // 5. Delete Locations
+                // 6. Delete Routes (reference Locations)
+                logger.info("Deleting all routes...");
+                routeRepository.deleteAll();
+
+                // 7. Delete Locations
                 logger.info("Deleting all locations...");
                 locationRepository.deleteAll();
 
