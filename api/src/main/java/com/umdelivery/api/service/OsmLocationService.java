@@ -25,6 +25,7 @@ public class OsmLocationService {
     private final LocationRepository locationRepository;
     private final com.umdelivery.api.repository.OrderRepository orderRepository;
     private final com.umdelivery.api.repository.RatingRepository ratingRepository;
+    private final com.umdelivery.api.repository.BidRepository bidRepository;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
