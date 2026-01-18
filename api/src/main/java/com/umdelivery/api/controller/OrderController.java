@@ -117,13 +117,16 @@ public class OrderController {
         OrderEntity order = orderOpt.get();
 
         // SECURITY CHECK: Admin, Sender, or Assigned Driver
+        // Note: Legacy orders may have null sender - allow access if sender is null
         if (!currentUserService.isAdmin()) {
             boolean isOwner = false;
             com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
             com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
 
-            if (currentUser != null && order.getSender() != null
-                    && order.getSender().getId().equals(currentUser.getId())) {
+            // Allow access if sender is null (legacy order)
+            if (order.getSender() == null) {
+                isOwner = true;
+            } else if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
                 isOwner = true;
             }
             if (currentDriver != null && order.getAssignedDriver() != null
@@ -146,13 +149,16 @@ public class OrderController {
         OrderEntity order = orderOpt.get();
 
         // SECURITY CHECK: Admin, Sender, or Assigned Driver
+        // Note: Legacy orders may have null sender - allow access if sender is null
         if (!currentUserService.isAdmin()) {
             boolean isOwner = false;
             com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
             com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
 
-            if (currentUser != null && order.getSender() != null
-                    && order.getSender().getId().equals(currentUser.getId())) {
+            // Allow access if sender is null (legacy order)
+            if (order.getSender() == null) {
+                isOwner = true;
+            } else if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
                 isOwner = true;
             }
             if (currentDriver != null && order.getAssignedDriver() != null
@@ -374,12 +380,19 @@ public class OrderController {
                 }
             }
 
+            // FIXED: Actually set and save the status
             String nextStatus;
             if (isDriverBusy) {
-                // Queue it
+                // Queue it - driver is busy with another delivery
+                nextStatus = "picked_up";
             } else {
-                // Auto-start
+                // Auto-start - driver is free, go straight to delivering
+                nextStatus = "delivering";
             }
+
+            order.setStatus(nextStatus);
+            order = orderRepository.save(order);
+            persistenceService.saveOrder(order);
 
             // Broadcast Update
             Map<String, Object> orderMap = orderToMap(order);
