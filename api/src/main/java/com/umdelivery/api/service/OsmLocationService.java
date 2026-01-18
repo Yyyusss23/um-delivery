@@ -95,27 +95,27 @@ public class OsmLocationService {
 
                 // 2. Delete Dispatch Events (reference Orders)
                 logger.info("Deleting all dispatch events...");
-                dispatchEventRepository.deleteAll();
+                dispatchEventRepository.deleteAllInBatch();
 
                 // 3. Delete Bids (reference Orders)
                 logger.info("Deleting all bids...");
-                bidRepository.deleteAll();
+                bidRepository.deleteAllInBatch();
 
                 // 4. Delete Ratings (reference Orders)
                 logger.info("Deleting all ratings...");
-                ratingRepository.deleteAll();
+                ratingRepository.deleteAllInBatch();
 
                 // 5. Delete Orders (reference Locations)
                 logger.info("Deleting all orders...");
-                orderRepository.deleteAll();
+                orderRepository.deleteAllInBatch();
 
                 // 6. Delete Routes (reference Locations)
                 logger.info("Deleting all routes...");
-                routeRepository.deleteAll();
+                routeRepository.deleteAllInBatch();
 
                 // 7. Delete Locations
                 logger.info("Deleting all locations...");
-                locationRepository.deleteAll();
+                locationRepository.deleteAllInBatch();
 
                 logger.info("Database cleaned successfully.");
             } catch (Exception e) {
