@@ -24,6 +24,7 @@ jobs:
           cache: maven
           
       - name: Build with Maven
+        working-directory: ./api
         run: mvn clean test
 
   # ------------------------------------------------------------------
@@ -80,6 +81,7 @@ jobs:
 
       # 2. Build & Start Backend (Native)
       - name: Build Backend JAR
+        working-directory: ./api
         run: mvn package -DskipTests
 
       - name: Start Backend (H2 In-Memory)
