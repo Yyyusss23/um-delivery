@@ -9,9 +9,7 @@ import java.util.UUID;
  * Supports both manual seeds and OSM Overpass ingestion.
  */
 @Entity
-@Table(name = "locations", indexes = {
-        @Index(name = "idx_locations_osm", columnList = "osmType, osmId", unique = true)
-})
+@Table(name = "locations")
 public class LocationEntity {
 
     @Id
@@ -27,10 +25,10 @@ public class LocationEntity {
     @Column
     private String type = "general";
 
-    @Column(nullable = false)
+    @Column
     private Double latitude;
 
-    @Column(nullable = false)
+    @Column
     private Double longitude;
 
     // OSM Overpass fields
