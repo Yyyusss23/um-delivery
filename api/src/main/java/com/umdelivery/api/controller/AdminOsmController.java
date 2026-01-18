@@ -33,7 +33,8 @@ public class AdminOsmController {
      */
     @PostMapping("/sync")
     public ResponseEntity<Map<String, Object>> syncLocations(
-            @RequestHeader(value = "X-Admin-Secret", required = false) String secret) {
+            @RequestHeader(value = "X-Admin-Secret", required = false) String secret,
+            @RequestParam(defaultValue = "false") boolean reset) {
 
         // Simple secret-based protection
         if (secret == null || !secret.equals(adminSyncSecret)) {
@@ -43,7 +44,7 @@ public class AdminOsmController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResult);
         }
 
-        SyncResult result = osmLocationService.syncFromOverpass();
+        SyncResult result = osmLocationService.syncFromOverpass(reset);
 
         Map<String, Object> response = new HashMap<>();
         response.put("success", result.isSuccess());

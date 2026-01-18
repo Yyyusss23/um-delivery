@@ -54,8 +54,20 @@ public class OsmLocationService {
      * Sync locations from Overpass API.
      * Returns summary of inserted/updated/skipped counts.
      */
-    public SyncResult syncFromOverpass() {
-        logger.info("Starting Overpass sync for UM campus...");
+    /**
+     * Sync locations from Overpass API.
+     * Returns summary of inserted/updated/skipped counts.
+     * 
+     * @param clearBeforeSync If true, deletes all existing locations before
+     *                        syncing.
+     */
+    public SyncResult syncFromOverpass(boolean clearBeforeSync) {
+        logger.info("Starting Overpass sync for UM campus... (Clear previous: " + clearBeforeSync + ")");
+
+        if (clearBeforeSync) {
+            locationRepository.deleteAll();
+            logger.info("Cleared all existing locations.");
+        }
 
         SyncResult result = new SyncResult();
 
