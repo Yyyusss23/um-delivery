@@ -10,8 +10,6 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.http.*;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.logging.Logger;
 
 /**
@@ -164,7 +162,8 @@ public class OsmLocationService {
      */
     private String buildOverpassQuery() {
         // Query buildings and amenities within UM bounding box that have names
-        return String.format("""
+        // Use Locale.US to ensure dot decimals
+        return String.format(java.util.Locale.US, """
                 [out:json][timeout:%d];
                 (
                   node["name"](%.4f,%.4f,%.4f,%.4f);
@@ -186,14 +185,19 @@ public class OsmLocationService {
      */
     private String callOverpassApi(String query) {
         try {
-            String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
-            String url = overpassUrl + "?data=" + encodedQuery;
+            // Use URI builder to handle encoding correctly and avoid double-encoding by
+            // RestTemplate
+            java.net.URI uri = org.springframework.web.util.UriComponentsBuilder
+                    .fromHttpUrl(overpassUrl)
+                    .queryParam("data", query)
+                    .build()
+                    .toUri();
 
             HttpHeaders headers = new HttpHeaders();
             headers.set("User-Agent", "UM-Delivery-App/1.0");
 
             ResponseEntity<String> response = restTemplate.exchange(
-                    url, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+                    uri, HttpMethod.GET, new HttpEntity<>(headers), String.class);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 return response.getBody();
