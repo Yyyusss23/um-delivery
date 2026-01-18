@@ -24,8 +24,7 @@ jobs:
           cache: maven
           
       - name: Build with Maven
-        working-directory: ./api
-        run: mvn clean test
+        run: mvn clean test -pl api -am
 
   # ------------------------------------------------------------------
   # 2. Frontend Verification (Node 18)
@@ -81,8 +80,7 @@ jobs:
 
       # 2. Build & Start Backend (Native)
       - name: Build Backend JAR
-        working-directory: ./api
-        run: mvn package -DskipTests
+        run: mvn package -DskipTests -pl api -am
 
       - name: Start Backend (H2 In-Memory)
         run: |
