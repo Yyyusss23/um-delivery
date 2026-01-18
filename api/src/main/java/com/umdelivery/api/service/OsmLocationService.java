@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.http.*;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,7 @@ public class OsmLocationService {
     private final com.umdelivery.api.repository.OrderRepository orderRepository;
     private final com.umdelivery.api.repository.RatingRepository ratingRepository;
     private final com.umdelivery.api.repository.BidRepository bidRepository;
+    private final com.umdelivery.api.repository.DriverRepository driverRepository;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
@@ -51,11 +53,13 @@ public class OsmLocationService {
             LocationRepository locationRepository,
             com.umdelivery.api.repository.OrderRepository orderRepository,
             com.umdelivery.api.repository.RatingRepository ratingRepository,
-            com.umdelivery.api.repository.BidRepository bidRepository) {
+            com.umdelivery.api.repository.BidRepository bidRepository,
+            com.umdelivery.api.repository.DriverRepository driverRepository) {
         this.locationRepository = locationRepository;
         this.orderRepository = orderRepository;
         this.ratingRepository = ratingRepository;
         this.bidRepository = bidRepository;
+        this.driverRepository = driverRepository;
         this.restTemplate = new RestTemplate();
         this.objectMapper = new ObjectMapper();
     }
@@ -67,31 +71,43 @@ public class OsmLocationService {
      * @param clearBeforeSync If true, deletes all existing locations before
      *                        syncing.
      */
+    @Transactional
     public SyncResult syncFromOverpass(boolean clearBeforeSync) {
         logger.info("Starting Overpass sync for UM campus... (Clear previous: " + clearBeforeSync + ")");
 
         if (clearBeforeSync) {
             try {
-                // Delete in order to satisfy foreign key constraints
+                // 1. Unlink drivers from locations (set currentLocation = null)
+                logger.info("Unlinking drivers from locations...");
+                Iterable<com.umdelivery.api.entity.DriverEntity> drivers = driverRepository.findAll();
+                for (com.umdelivery.api.entity.DriverEntity driver : drivers) {
+                    if (driver.getCurrentLocation() != null) {
+                        driver.setCurrentLocation(null);
+                    }
+                }
+                driverRepository.saveAll(drivers);
 
+                // 2. Delete Bids (reference Orders)
                 logger.info("Deleting all bids...");
                 bidRepository.deleteAll();
 
+                // 3. Delete Ratings (reference Orders)
                 logger.info("Deleting all ratings...");
                 ratingRepository.deleteAll();
 
+                // 4. Delete Orders (reference Locations)
                 logger.info("Deleting all orders...");
                 orderRepository.deleteAll();
 
+                // 5. Delete Locations
                 logger.info("Deleting all locations...");
                 locationRepository.deleteAll();
 
                 logger.info("Database cleaned successfully.");
             } catch (Exception e) {
                 logger.severe("Failed to clear database: " + e.getMessage());
-                SyncResult errorResult = new SyncResult();
-                errorResult.error = "Failed to clear database: " + e.getMessage();
-                return errorResult;
+                // Important: Mark as rollback-only or throw to trigger rollback
+                throw new RuntimeException("Failed to clear database: " + e.getMessage(), e);
             }
         }
 
