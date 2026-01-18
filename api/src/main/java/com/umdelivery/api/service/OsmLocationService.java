@@ -1,0 +1,308 @@
+package com.umdelivery.api.service;
+
+import com.umdelivery.api.entity.LocationEntity;
+import com.umdelivery.api.repository.LocationRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.*;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.logging.Logger;
+
+/**
+ * Service for ingesting campus locations from OpenStreetMap via Overpass API.
+ * Admin-triggered only, never called on startup.
+ */
+@Service
+public class OsmLocationService {
+
+    private static final Logger logger = Logger.getLogger(OsmLocationService.class.getName());
+
+    private final LocationRepository locationRepository;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+
+    @Value("${mapping.overpass.url:https://overpass-api.de/api/interpreter}")
+    private String overpassUrl;
+
+    @Value("${mapping.overpass.timeout-seconds:30}")
+    private int overpassTimeout;
+
+    @Value("${mapping.um.bbox.south:3.1100}")
+    private double bboxSouth;
+
+    @Value("${mapping.um.bbox.west:101.6450}")
+    private double bboxWest;
+
+    @Value("${mapping.um.bbox.north:3.1300}")
+    private double bboxNorth;
+
+    @Value("${mapping.um.bbox.east:101.6650}")
+    private double bboxEast;
+
+    public OsmLocationService(LocationRepository locationRepository) {
+        this.locationRepository = locationRepository;
+        this.restTemplate = new RestTemplate();
+        this.objectMapper = new ObjectMapper();
+    }
+
+    /**
+     * Sync locations from Overpass API.
+     * Returns summary of inserted/updated/skipped counts.
+     */
+    public SyncResult syncFromOverpass() {
+        logger.info("Starting Overpass sync for UM campus...");
+
+        SyncResult result = new SyncResult();
+
+        try {
+            String query = buildOverpassQuery();
+            String responseBody = callOverpassApi(query);
+
+            if (responseBody == null) {
+                result.error = "Failed to fetch from Overpass API";
+                return result;
+            }
+
+            JsonNode root = objectMapper.readTree(responseBody);
+            JsonNode elements = root.get("elements");
+
+            if (elements == null || !elements.isArray()) {
+                result.error = "No elements in Overpass response";
+                return result;
+            }
+
+            for (JsonNode element : elements) {
+                processElement(element, result);
+            }
+
+            logger.info(String.format("Overpass sync complete: %d inserted, %d updated, %d skipped",
+                    result.inserted, result.updated, result.skipped));
+
+        } catch (Exception e) {
+            logger.severe("Overpass sync failed: " + e.getMessage());
+            result.error = "Sync failed: " + e.getMessage();
+        }
+
+        return result;
+    }
+
+    /**
+     * Build Overpass QL query for UM campus.
+     */
+    private String buildOverpassQuery() {
+        // Query buildings and amenities within UM bounding box that have names
+        return String.format("""
+                [out:json][timeout:%d];
+                (
+                  node["name"](%.4f,%.4f,%.4f,%.4f);
+                  way["building"]["name"](%.4f,%.4f,%.4f,%.4f);
+                  way["amenity"]["name"](%.4f,%.4f,%.4f,%.4f);
+                  relation["building"]["name"](%.4f,%.4f,%.4f,%.4f);
+                );
+                out center;
+                """,
+                overpassTimeout,
+                bboxSouth, bboxWest, bboxNorth, bboxEast,
+                bboxSouth, bboxWest, bboxNorth, bboxEast,
+                bboxSouth, bboxWest, bboxNorth, bboxEast,
+                bboxSouth, bboxWest, bboxNorth, bboxEast);
+    }
+
+    /**
+     * Call Overpass API.
+     */
+    private String callOverpassApi(String query) {
+        try {
+            String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
+            String url = overpassUrl + "?data=" + encodedQuery;
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("User-Agent", "UM-Delivery-App/1.0");
+
+            ResponseEntity<String> response = restTemplate.exchange(
+                    url, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                return response.getBody();
+            }
+
+            logger.warning("Overpass returned: " + response.getStatusCode());
+            return null;
+
+        } catch (Exception e) {
+            logger.severe("Overpass API call failed: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Process a single OSM element.
+     */
+    private void processElement(JsonNode element, SyncResult result) {
+        try {
+            String osmType = element.has("type") ? element.get("type").asText() : null;
+            Long osmId = element.has("id") ? element.get("id").asLong() : null;
+
+            if (osmType == null || osmId == null) {
+                result.skipped++;
+                return;
+            }
+
+            // Get coordinates
+            Double lat = null, lng = null;
+            if (element.has("lat") && element.has("lon")) {
+                lat = element.get("lat").asDouble();
+                lng = element.get("lon").asDouble();
+            } else if (element.has("center")) {
+                JsonNode center = element.get("center");
+                lat = center.get("lat").asDouble();
+                lng = center.get("lon").asDouble();
+            }
+
+            if (lat == null || lng == null) {
+                result.skipped++;
+                return;
+            }
+
+            // Get tags
+            JsonNode tags = element.get("tags");
+            if (tags == null) {
+                result.skipped++;
+                return;
+            }
+
+            // Extract name
+            String name = extractName(tags);
+            if (name == null || name.isEmpty()) {
+                result.skipped++;
+                return;
+            }
+
+            // Determine type
+            String type = determineType(tags);
+
+            // Generate code from OSM ID
+            String code = osmType.toUpperCase().charAt(0) + "-" + osmId;
+
+            // Check if exists
+            LocationEntity existing = locationRepository.findByOsmId(osmId).orElse(null);
+
+            if (existing != null) {
+                // Update
+                existing.setName(name);
+                existing.setType(type);
+                existing.setLatitude(lat);
+                existing.setLongitude(lng);
+                existing.setTagsJson(tags.toString());
+                locationRepository.save(existing);
+                result.updated++;
+            } else {
+                // Insert
+                LocationEntity loc = new LocationEntity();
+                loc.setCode(code);
+                loc.setName(name);
+                loc.setType(type);
+                loc.setLatitude(lat);
+                loc.setLongitude(lng);
+                loc.setOsmType(osmType);
+                loc.setOsmId(osmId);
+                loc.setTagsJson(tags.toString());
+                locationRepository.save(loc);
+                result.inserted++;
+            }
+
+        } catch (Exception e) {
+            logger.warning("Failed to process element: " + e.getMessage());
+            result.skipped++;
+        }
+    }
+
+    /**
+     * Extract display name from OSM tags.
+     */
+    private String extractName(JsonNode tags) {
+        // Priority: name > name:en > ref
+        if (tags.has("name")) {
+            return tags.get("name").asText();
+        }
+        if (tags.has("name:en")) {
+            return tags.get("name:en").asText();
+        }
+        if (tags.has("ref")) {
+            return tags.get("ref").asText();
+        }
+        return null;
+    }
+
+    /**
+     * Determine location type from OSM tags.
+     */
+    private String determineType(JsonNode tags) {
+        String name = tags.has("name") ? tags.get("name").asText().toLowerCase() : "";
+
+        // Check amenity tag
+        if (tags.has("amenity")) {
+            String amenity = tags.get("amenity").asText();
+            if (amenity.equals("university") || amenity.equals("college")) {
+                return "academic";
+            }
+            if (amenity.equals("restaurant") || amenity.equals("cafe") || amenity.equals("fast_food")) {
+                return "food";
+            }
+            if (amenity.equals("library")) {
+                return "facility";
+            }
+        }
+
+        // Check building tag
+        if (tags.has("building")) {
+            String building = tags.get("building").asText();
+            if (building.equals("dormitory") || building.equals("residential") ||
+                    name.contains("kolej") || name.contains("kk")) {
+                return "residential";
+            }
+            if (building.equals("university") || building.equals("school")) {
+                return "academic";
+            }
+        }
+
+        // Check name patterns
+        if (name.contains("fakulti") || name.contains("faculty")) {
+            return "academic";
+        }
+        if (name.contains("perpustakaan") || name.contains("library")) {
+            return "facility";
+        }
+        if (name.contains("kolej kediaman") || name.contains("residential")) {
+            return "residential";
+        }
+        if (name.contains("kafeteria") || name.contains("cafe") || name.contains("kantin")) {
+            return "food";
+        }
+
+        return "building";
+    }
+
+    /**
+     * Result object for sync operation.
+     */
+    public static class SyncResult {
+        public int inserted = 0;
+        public int updated = 0;
+        public int skipped = 0;
+        public String error = null;
+
+        public boolean isSuccess() {
+            return error == null;
+        }
+
+        public int getTotal() {
+            return inserted + updated + skipped;
+        }
+    }
+}

@@ -42,6 +42,9 @@ public class SecurityConfig {
                         .requestMatchers("/events/**").permitAll()
                         .requestMatchers("/health").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Map and routing endpoints (public for frontend)
+                        .requestMatchers("/locations/**").permitAll()
+                        .requestMatchers("/route/**").permitAll()
                         // Swagger/OpenAPI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         // All other requests -> Authenticated

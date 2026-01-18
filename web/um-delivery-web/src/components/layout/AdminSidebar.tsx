@@ -120,7 +120,7 @@ export function AdminSidebar() {
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 py-4">
+            <nav className="flex-1 py-4 overflow-y-auto">
                 <ul className="space-y-1 px-2">
                     {navItems.map((item) => {
                         const isActive = pathname === item.href ||

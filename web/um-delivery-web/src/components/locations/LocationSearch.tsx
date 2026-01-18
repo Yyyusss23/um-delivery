@@ -7,6 +7,8 @@ import { Search, MapPin, Coffee, Book, Home, Building } from 'lucide-react';
 interface LocationSearchProps {
     locations: Location[];
     onSelect: (location: Location) => void;
+    value?: string;
+    placeholder?: string;
 }
 
 const typeIcons: Record<LocationType | string, any> = {
@@ -16,12 +18,19 @@ const typeIcons: Record<LocationType | string, any> = {
     facility: Building,
 };
 
-export function LocationSearch({ locations, onSelect }: LocationSearchProps) {
-    const [query, setQuery] = useState('');
+export function LocationSearch({ locations, onSelect, value, placeholder }: LocationSearchProps) {
+    const [query, setQuery] = useState(value || '');
     const [suggestions, setSuggestions] = useState<Location[]>([]);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [isOpen, setIsOpen] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+
+    // Sync with controlled value
+    useEffect(() => {
+        if (value !== undefined) {
+            setQuery(value);
+        }
+    }, [value]);
 
     // AI/Fuzzy Search Logic
     useEffect(() => {
@@ -113,7 +122,7 @@ export function LocationSearch({ locations, onSelect }: LocationSearchProps) {
                     onKeyDown={handleKeyDown}
                     onFocus={() => query && setIsOpen(true)}
                     // onBlur={() => setTimeout(() => setIsOpen(false), 200)} // delay for click
-                    placeholder="Search locations (e.g. 'KK1', 'Engineering', 'Food')..."
+                    placeholder={placeholder || "Search locations (e.g. 'KK1', 'Engineering', 'Food')..."}
                     className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-all text-base"
                 />
 

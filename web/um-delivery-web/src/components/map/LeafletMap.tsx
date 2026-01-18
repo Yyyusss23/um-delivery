@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { UM_CAMPUS_CENTER } from '@/lib/mapConfig';
@@ -17,14 +17,15 @@ const DefaultIcon = L.icon({
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 
-// Custom Icons Generator (Moved outside to be pure, but we Memoize the result in component)
-// We will simply use fixed icons for now to avoid re-rendering heavy SVG markup
-const createCustomIcon = (type: 'location' | 'driver' | 'order' | 'hub', color: string) => {
+// Custom Icons Generator
+const createCustomIcon = (type: 'location' | 'driver' | 'order' | 'hub' | 'start' | 'end', color: string) => {
     let iconComponent = <MapPin className="w-5 h-5 text-white" />;
 
     if (type === 'driver') iconComponent = <Truck className="w-5 h-5 text-white" />;
     if (type === 'order') iconComponent = <Package className="w-5 h-5 text-white" />;
     if (type === 'hub') iconComponent = <Navigation className="w-5 h-5 text-white" />;
+    if (type === 'start') iconComponent = <Navigation className="w-5 h-5 text-white" />;
+    if (type === 'end') iconComponent = <MapPin className="w-5 h-5 text-white" />;
 
     const html = renderToStaticMarkup(
         <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 border-white shadow-md`} style={{ backgroundColor: color }}>
@@ -34,7 +35,7 @@ const createCustomIcon = (type: 'location' | 'driver' | 'order' | 'hub', color: 
 
     return L.divIcon({
         html,
-        className: '', // Remove default leaflet class
+        className: '',
         iconSize: [32, 32],
         iconAnchor: [16, 32],
         popupAnchor: [0, -32],
@@ -49,29 +50,35 @@ interface Location {
     lng: number;
 }
 
+interface RouteDisplayProps {
+    coordinates: [number, number][];
+    isFallback?: boolean;
+}
+
 interface LeafletMapProps {
     locations?: Location[];
-    drivers?: any[]; // Renamed from riders
+    drivers?: any[];
     orders?: any[];
     height?: string;
     className?: string;
     center?: { lat: number; lng: number };
     zoom?: number;
-    followDriver?: string | null; // Renamed from followRider
+    followDriver?: string | null;
     onLocationSelect?: (code: string) => void;
-    onDriverSelect?: (id: string) => void; // Renamed from onRiderSelect
+    onDriverSelect?: (id: string) => void;
+    // Route display props
+    routeCoordinates?: [number, number][];
+    routeIsFallback?: boolean;
+    startPoint?: { lat: number; lng: number; label?: string };
+    endPoint?: { lat: number; lng: number; label?: string };
 }
 
-// ... (imports remain)
 function MapController({ center, zoom, followDriver, drivers }: { center: { lat: number, lng: number }, zoom: number, followDriver?: string | null, drivers: any[] }) {
     const map = useMap();
     const prevCenterRef = useRef<{ lat: number, lng: number } | null>(null);
 
-    // Handle Center/Zoom updates
     useEffect(() => {
         if (!followDriver) {
-            // Only move if the PROP center actually changed significantly from our last known prop center
-            // This prevents the map from fighting with user drag if the prop re-renders with same values
             const prev = prevCenterRef.current;
             const isCenterChanged = !prev || Math.abs(prev.lat - center.lat) > 0.000001 || Math.abs(prev.lng - center.lng) > 0.000001;
 
@@ -80,12 +87,9 @@ function MapController({ center, zoom, followDriver, drivers }: { center: { lat:
                 const dist = map.distance(currentCenter, center);
                 const currentZoom = map.getZoom();
 
-                // If distance is large (>100m) or zoom changed, fly
-                // If small distance (e.g. tracking or slight adjustment), just pan or setView
                 if (dist > 100 || currentZoom !== zoom) {
                     map.flyTo(center, zoom, { duration: 0.8 });
-                } else if (dist > 1) { // Ignore tiny jitters
-                    // For small moves, use faster pan
+                } else if (dist > 1) {
                     map.panTo(center, { animate: true, duration: 0.5 });
                 }
 
@@ -94,16 +98,28 @@ function MapController({ center, zoom, followDriver, drivers }: { center: { lat:
         }
     }, [center, zoom, map, followDriver]);
 
-    // Handle Follow Mode
     useEffect(() => {
         if (followDriver) {
             const driver = drivers.find(d => d.id === followDriver);
             if (driver) {
-                // Smoother follow
                 map.panTo([driver.lat, driver.lng], { animate: true, duration: 0.8 });
             }
         }
     }, [followDriver, drivers, map]);
+
+    return null;
+}
+
+// Auto-fit bounds when route is displayed
+function RouteFitter({ coordinates }: { coordinates: [number, number][] }) {
+    const map = useMap();
+
+    useEffect(() => {
+        if (coordinates.length > 0) {
+            const bounds = L.latLngBounds(coordinates);
+            map.fitBounds(bounds, { padding: [50, 50], maxZoom: 17 });
+        }
+    }, [coordinates, map]);
 
     return null;
 }
@@ -118,7 +134,11 @@ export default function LeafletMap({
     zoom = 15,
     followDriver,
     onLocationSelect,
-    onDriverSelect
+    onDriverSelect,
+    routeCoordinates = [],
+    routeIsFallback = false,
+    startPoint,
+    endPoint
 }: LeafletMapProps) {
     const [isMounted, setIsMounted] = useState(false);
 
@@ -126,13 +146,20 @@ export default function LeafletMap({
         setIsMounted(true);
     }, []);
 
-    // Memoize icons to prevent re-creation on every render
+    // Memoize icons
     const locationIcon = useMemo(() => createCustomIcon('location', '#4f46e5'), []);
     const driverActiveIcon = useMemo(() => createCustomIcon('driver', '#3B82F6'), []);
     const driverIdleIcon = useMemo(() => createCustomIcon('driver', '#10b981'), []);
     const orderIcon = useMemo(() => createCustomIcon('order', '#f59e0b'), []);
+    const startIcon = useMemo(() => createCustomIcon('start', '#22c55e'), []);
+    const endIcon = useMemo(() => createCustomIcon('end', '#ef4444'), []);
 
     if (!isMounted) return <div style={{ height }} className={`bg-slate-100 animate-pulse rounded-xl ${className}`} />;
+
+    // Route line style
+    const routeStyle = routeIsFallback
+        ? { color: '#94a3b8', weight: 3, dashArray: '10, 10', opacity: 0.7 }
+        : { color: '#4f46e5', weight: 5, opacity: 0.8 };
 
     return (
         <div style={{ height }} className={`rounded-xl overflow-hidden shadow-lg border border-slate-200 z-0 relative ${className}`}>
@@ -148,6 +175,34 @@ export default function LeafletMap({
                 />
 
                 <MapController center={center} zoom={zoom} followDriver={followDriver} drivers={drivers} />
+
+                {/* Route Polyline */}
+                {routeCoordinates.length > 0 && (
+                    <>
+                        <Polyline positions={routeCoordinates} pathOptions={routeStyle} />
+                        <RouteFitter coordinates={routeCoordinates} />
+                    </>
+                )}
+
+                {/* Start Point Marker */}
+                {startPoint && (
+                    <Marker position={[startPoint.lat, startPoint.lng]} icon={startIcon}>
+                        <Popup>
+                            <div className="font-semibold text-green-600">Start</div>
+                            {startPoint.label && <div className="text-xs">{startPoint.label}</div>}
+                        </Popup>
+                    </Marker>
+                )}
+
+                {/* End Point Marker */}
+                {endPoint && (
+                    <Marker position={[endPoint.lat, endPoint.lng]} icon={endIcon}>
+                        <Popup>
+                            <div className="font-semibold text-red-600">End</div>
+                            {endPoint.label && <div className="text-xs">{endPoint.label}</div>}
+                        </Popup>
+                    </Marker>
+                )}
 
                 {/* Locations */}
                 {locations.map(loc => (
@@ -198,3 +253,4 @@ export default function LeafletMap({
         </div>
     );
 }
+

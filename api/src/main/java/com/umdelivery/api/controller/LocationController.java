@@ -34,11 +34,26 @@ public class LocationController {
     }
 
     /**
-     * GET /locations - Get all locations
+     * GET /locations - Get all locations with optional filtering
+     * 
+     * @param q    Optional search query (filters by name)
+     * @param type Optional type filter (food, academic, residential, facility,
+     *             building)
      */
     @GetMapping
-    public ResponseEntity<Map<String, Object>> getAllLocations() {
-        List<LocationEntity> locations = locationRepository.findAll();
+    public ResponseEntity<Map<String, Object>> getAllLocations(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String type) {
+
+        List<LocationEntity> locations;
+
+        if (q != null && !q.isEmpty()) {
+            locations = locationRepository.searchByName(q);
+        } else if (type != null && !type.isEmpty()) {
+            locations = locationRepository.findByTypeOrdered(type);
+        } else {
+            locations = locationRepository.findAll();
+        }
 
         // Manual conversion using MyLinkedList
         MyLinkedList<Map<String, Object>> locationList = new MyLinkedList<>();
