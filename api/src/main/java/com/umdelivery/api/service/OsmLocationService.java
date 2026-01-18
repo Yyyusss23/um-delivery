@@ -68,6 +68,14 @@ public class OsmLocationService {
         this.objectMapper = new ObjectMapper();
     }
 
+    @jakarta.annotation.PostConstruct
+    public void init() {
+        org.springframework.http.client.SimpleClientHttpRequestFactory factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(overpassTimeout * 1000);
+        factory.setReadTimeout(overpassTimeout * 1000);
+        this.restTemplate.setRequestFactory(factory);
+    }
+
     /**
      * Sync locations from Overpass API.
      * Returns summary of inserted/updated/skipped counts.

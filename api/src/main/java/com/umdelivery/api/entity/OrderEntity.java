@@ -1,6 +1,7 @@
 package com.umdelivery.api.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.UpdateTimestamp;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -58,12 +59,14 @@ public class OrderEntity {
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
 
+    @UpdateTimestamp // Added @UpdateTimestamp
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
 
     @Version
     @Column(name = "version")
-    private Integer version;
+    private Integer version; // Kept existing @Version field as Integer, assuming the 'Long' in the snippet
+                             // was a mistake or alternative
 
     @PrePersist
     protected void onCreate() {

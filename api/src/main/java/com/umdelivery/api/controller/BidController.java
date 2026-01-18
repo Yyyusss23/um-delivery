@@ -38,19 +38,18 @@ public class BidController {
     public ResponseEntity<Map<String, Object>> placeBid(@RequestBody Map<String, Object> request) {
         try {
             Object orderIdObj = request.get("orderId");
-            Object driverIdObj = request.get("driverId");
             Object amountObj = request.get("amount");
+            // IGNORE driverId from request, as per security audit
 
-            if (orderIdObj == null || driverIdObj == null || amountObj == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "orderId, driverId, and amount are required"));
+            if (orderIdObj == null || amountObj == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "orderId and amount are required"));
             }
 
             UUID orderId = UUID.fromString(orderIdObj.toString());
-            // driverId might be a String code (e.g. DR-123) or UUID, let service handle it
-            Object driverIdentifier = driverIdObj;
             Double amount = Double.valueOf(amountObj.toString());
 
-            BidEntity bid = bidService.placeBid(orderId, driverIdentifier, amount);
+            // driverId is derived from SecurityContext inside service
+            BidEntity bid = bidService.placeBid(orderId, amount);
             return ResponseEntity.ok(bidToMap(bid));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));

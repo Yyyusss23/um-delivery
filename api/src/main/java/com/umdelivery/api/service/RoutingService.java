@@ -114,6 +114,15 @@ public class RoutingService {
         return createStraightLineFallback(startLat, startLng, endLat, endLng);
     }
 
+    @jakarta.annotation.PostConstruct
+    public void init() {
+        // Set timeout on RestTemplate
+        org.springframework.http.client.SimpleClientHttpRequestFactory factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(orsTimeoutSeconds * 1000);
+        factory.setReadTimeout(orsTimeoutSeconds * 1000);
+        this.restTemplate.setRequestFactory(factory);
+    }
+
     /**
      * Call ORS Directions API.
      */
@@ -137,10 +146,13 @@ public class RoutingService {
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return parseOrsResponse(response.getBody(), profile);
             } else {
+                logger.warning("ORS returned status: " + response.getStatusCode() + " body: " + response.getBody());
                 return RouteResponse.error("ORS returned status: " + response.getStatusCode());
             }
         } catch (Exception e) {
-            logger.warning("ORS API call failed: " + e.getMessage());
+            // Log FULL exception stack trace for debugging
+            logger.log(java.util.logging.Level.WARNING, "ORS API call failed", e);
+            // Return error but do not throw, so fallback can be attempted
             return RouteResponse.error("Routing unavailable: " + e.getMessage());
         }
     }

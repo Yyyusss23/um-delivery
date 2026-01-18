@@ -44,4 +44,12 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
     long countByAssignedDriverAndStatus(com.umdelivery.api.entity.DriverEntity assignedDriver, String status);
 
     List<OrderEntity> findByAssignedDriver(com.umdelivery.api.entity.DriverEntity assignedDriver);
+
+    // Analytics: Revenue by Day (Postgres-compatible)
+    @Query(value = "SELECT TO_CHAR(created_at, 'Dy') as day, SUM(offer_price) as revenue FROM orders WHERE status = 'delivered' AND created_at >= NOW() - INTERVAL '7 days' GROUP BY TO_CHAR(created_at, 'Dy'), EXTRACT(DOW FROM created_at) ORDER BY EXTRACT(DOW FROM created_at)", nativeQuery = true)
+    List<Object[]> getWeeklyRevenueStats();
+
+    // Analytics: Activity by Hour
+    @Query(value = "SELECT EXTRACT(HOUR FROM created_at) as hour, COUNT(*) as cnt FROM orders WHERE created_at >= NOW() - INTERVAL '24 hours' GROUP BY EXTRACT(HOUR FROM created_at) ORDER BY hour", nativeQuery = true)
+    List<Object[]> getHourlyActivityStats();
 }

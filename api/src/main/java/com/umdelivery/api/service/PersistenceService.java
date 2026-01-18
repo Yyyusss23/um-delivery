@@ -38,125 +38,74 @@ public class PersistenceService {
     // Analytics Methods using Custom Data Structures internally
 
     public List<java.util.Map<String, Object>> getRevenueStats() {
-        com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> revenueData = new com.umdelivery.core.ds.MyArrayList<>();
-
         // Initialize map for 7 days
-        com.umdelivery.core.ds.MyHashMap<String, Double> weeklyRevenue = new com.umdelivery.core.ds.MyHashMap<>();
+        java.util.Map<String, Double> weeklyRevenue = new java.util.LinkedHashMap<>();
         String[] days = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
         for (String day : days) {
             weeklyRevenue.put(day, 0.0);
         }
 
-        // Calculate real revenue from delivered orders
-        for (OrderEntity order : orderRepository.findAll()) {
-            if ("delivered".equals(order.getStatus()) && order.getOfferPrice() != null) {
-                // Simple mapping for demo: Day of week from created_at
-                java.time.OffsetDateTime date = order.getCreatedAt();
-                if (date != null) {
-                    java.time.DayOfWeek dow = date.getDayOfWeek();
-                    // Using full locale for safety
-                    String dayStr = dow.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH);
+        List<Object[]> results = orderRepository.getWeeklyRevenueStats();
+        for (Object[] row : results) {
+            // Postgres 'Dy' returns 'Mon', 'Tue'.
+            String day = row[0].toString().trim();
+            Double revenue = ((Number) row[1]).doubleValue();
 
-                    Double current = weeklyRevenue.get(dayStr);
-                    if (current != null) {
-                        weeklyRevenue.put(dayStr, current + order.getOfferPrice());
-                    }
-                }
+            // Normalize day string if needed, but 'Dy' matches 'Mon' etc (init cap)
+            if (weeklyRevenue.containsKey(day)) {
+                weeklyRevenue.put(day, revenue);
             }
         }
 
         // Convert to response format
+        List<java.util.Map<String, Object>> result = new ArrayList<>();
         for (String day : days) {
-            com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
+            java.util.Map<String, Object> entry = new java.util.HashMap<>();
             entry.put("name", day);
             Double val = weeklyRevenue.get(day);
             entry.put("revenue", val != null ? val.intValue() : 0);
-            revenueData.add(entry);
-        }
-
-        // Convert to standard List<Map>
-        List<java.util.Map<String, Object>> result = new ArrayList<>();
-        for (com.umdelivery.core.ds.MyHashMap<String, Object> myMap : revenueData) {
-            java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
-            for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
-                javaMap.put(e.getKey(), e.getValue());
-            }
-            result.add(javaMap);
+            result.add(entry);
         }
         return result;
     }
 
     public List<java.util.Map<String, Object>> getActivityStats() {
-        com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> activityData = new com.umdelivery.core.ds.MyArrayList<>();
-
         // Initialize 24 hour buckets
         int[] hourlyCounts = new int[24];
 
-        // Calculate real hourly density
-        // For "Last 24h", we should filter. For simple demo, we map all orders to hour
-        // of day.
-        for (OrderEntity order : orderRepository.findAll()) {
-            if (order.getCreatedAt() != null) {
-                int hour = order.getCreatedAt().getHour();
-                if (hour >= 0 && hour < 24) {
-                    hourlyCounts[hour]++;
-                }
+        List<Object[]> results = orderRepository.getHourlyActivityStats();
+        for (Object[] row : results) {
+            int hour = ((Number) row[0]).intValue();
+            int count = ((Number) row[1]).intValue();
+            if (hour >= 0 && hour < 24) {
+                hourlyCounts[hour] = count;
             }
-        }
-
-        for (int i = 0; i < 24; i++) {
-            com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
-            entry.put("hour", String.format("%02d:00", i));
-            entry.put("orders", hourlyCounts[i]);
-            activityData.add(entry);
         }
 
         List<java.util.Map<String, Object>> result = new ArrayList<>();
-        for (com.umdelivery.core.ds.MyHashMap<String, Object> myMap : activityData) {
-            java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
-            for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
-                javaMap.put(e.getKey(), e.getValue());
-            }
-            result.add(javaMap);
+        for (int i = 0; i < 24; i++) {
+            java.util.Map<String, Object> entry = new java.util.HashMap<>();
+            entry.put("hour", String.format("%02d:00", i));
+            entry.put("orders", hourlyCounts[i]);
+            result.add(entry);
         }
         return result;
     }
 
     public List<java.util.Map<String, Object>> getDriverPerformance() {
-        com.umdelivery.core.ds.MyArrayList<com.umdelivery.core.ds.MyHashMap<String, Object>> performanceData = new com.umdelivery.core.ds.MyArrayList<>();
-
-        for (DriverEntity driver : driverRepository.findAll()) {
-            // Only show ACTIVE drivers in leaderboard
-            if (!"active".equalsIgnoreCase(driver.getAccountStatus())) {
-                continue;
-            }
-            com.umdelivery.core.ds.MyHashMap<String, Object> entry = new com.umdelivery.core.ds.MyHashMap<>();
-            entry.put("name", driver.getName());
-
-            // Real delivery count
-            long deliveredCount = orderRepository.countByAssignedDriverAndStatus(driver, "delivered");
-            entry.put("deliveries", (int) deliveredCount);
-
-            // Real rating from database (ratings from senders)
-            Double avgRating = ratingRepository.getAverageRatingForDriver(driver.getId());
-            if (avgRating != null) {
-                entry.put("rating", Math.round(avgRating * 10) / 10.0);
-            } else {
-                // Default rating if no ratings yet
-                entry.put("rating", 4.2);
-            }
-
-            entry.put("status", driver.getStatus());
-            performanceData.add(entry);
-        }
-
+        List<Object[]> results = driverRepository.getDriverPerformanceStats();
         List<java.util.Map<String, Object>> result = new ArrayList<>();
-        for (com.umdelivery.core.ds.MyHashMap<String, Object> myMap : performanceData) {
-            java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
-            for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
-                javaMap.put(e.getKey(), e.getValue());
-            }
-            result.add(javaMap);
+
+        for (Object[] row : results) {
+            java.util.Map<String, Object> entry = new java.util.HashMap<>();
+            entry.put("name", row[0]);
+            entry.put("status", row[1]);
+            entry.put("deliveries", ((Number) row[2]).intValue());
+
+            Double rating = ((Number) row[3]).doubleValue();
+            entry.put("rating", Math.round(rating * 10) / 10.0);
+
+            result.add(entry);
         }
         return result;
     }
