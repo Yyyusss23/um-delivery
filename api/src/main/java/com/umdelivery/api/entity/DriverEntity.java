@@ -2,14 +2,16 @@ package com.umdelivery.api.entity;
 
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.UUID;
+import org.springframework.security.core.userdetails.UserDetails;
 
 /**
  * JPA entity for drivers (formerly riders).
  */
 @Entity
 @Table(name = "drivers")
-public class DriverEntity {
+public class DriverEntity implements UserDetails {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -227,6 +229,41 @@ public class DriverEntity {
 
     public void setPendingUpdateJson(String pendingUpdateJson) {
         this.pendingUpdateJson = pendingUpdateJson;
+    }
+
+    // UserDetails Implementation
+    @Transient // Not a DB column
+    public Collection<? extends org.springframework.security.core.GrantedAuthority> getAuthorities() {
+        return java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_DRIVER"));
+    }
+
+    @Transient
+    public String getUsername() {
+        return email;
+    }
+
+    @Transient
+    public boolean isAccountNonExpired() {
+        return true;
+    }
+
+    @Transient
+    public boolean isAccountNonLocked() {
+        return !"banned".equals(accountStatus);
+    }
+
+    @Transient
+    public boolean isCredentialsNonExpired() {
+        return true;
+    }
+
+    @Transient
+    public boolean isEnabled() {
+        // Only allow login if active or pending (pending might need to check status
+        // page, but usually allowed to login to see status)
+        // Let's rely on Controller logic for pending checks if needed. For Auth, basic
+        // validity is fine.
+        return !"banned".equals(accountStatus) && !"rejected".equals(accountStatus);
     }
 
     @Override
