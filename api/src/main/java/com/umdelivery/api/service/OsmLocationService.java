@@ -200,11 +200,11 @@ public class OsmLocationService {
             }
 
             logger.warning("Overpass returned: " + response.getStatusCode());
-            return null;
+            throw new RuntimeException("Overpass returned status: " + response.getStatusCode());
 
         } catch (Exception e) {
             logger.severe("Overpass API call failed: " + e.getMessage());
-            return null;
+            throw new RuntimeException(e.getMessage());
         }
     }
 
