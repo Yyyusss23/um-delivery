@@ -1,0 +1,63 @@
+services:
+  # Backend API
+  - type: web
+    name: um-delivery-api
+    runtime: docker
+    repo: https://github.com/penrune/um-delivery # Update with your repo if different, or Render will detect from context
+    region: singapore # or your preferred region
+    plan: free # or starter/standard
+    dockerFilePath: api/Dockerfile
+    rootDir: . # Root context for API build
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: SERVER_PORT
+        value: 8080
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ALLOWED_ORIGINS
+        value: "*" # Update to frontend URL after deployment for security
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: um-delivery-db
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: um-delivery-db
+          property: port
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: um-delivery-db
+          property: database
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: um-delivery-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: um-delivery-db
+          property: password
+
+  # Frontend Web
+  - type: web
+    name: um-delivery-web
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerFilePath: Dockerfile
+    rootDir: web/um-delivery-web # Subdirectory context for Web build
+    envVars:
+      - key: NEXT_PUBLIC_API_BASE_URL
+        fromService:
+          type: web
+          name: um-delivery-api
+          property: url
+
+databases:
+  - name: um-delivery-db
+    region: singapore
+    plan: free # Limits: 90 days, 1GB storage. Upgrade for production persistence.
+    databaseName: umdelivery
+    user: umdelivery
+
+version: "1"
