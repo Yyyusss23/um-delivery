@@ -117,16 +117,17 @@ public class OrderController {
         OrderEntity order = orderOpt.get();
 
         // SECURITY CHECK: Admin, Sender, or Assigned Driver
-        // Note: Legacy orders may have null sender - allow access if sender is null
         if (!currentUserService.isAdmin()) {
             boolean isOwner = false;
             com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
             com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
 
-            // Allow access if sender is null (legacy order)
+            // INVARIANT: Legacy orders (null sender) must never be accessible to non-admins
             if (order.getSender() == null) {
-                isOwner = true;
-            } else if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
+                return ResponseEntity.status(403).body(Map.of("error", "Legacy order - contact admin"));
+            }
+
+            if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
                 isOwner = true;
             }
             if (currentDriver != null && order.getAssignedDriver() != null
@@ -141,7 +142,7 @@ public class OrderController {
     }
 
     @GetMapping("/{id}/track")
-    public ResponseEntity<Map<String, Object>> trackOrder(@PathVariable("id") UUID id) {
+    public ResponseEntity<?> trackOrder(@PathVariable("id") UUID id) {
         Optional<OrderEntity> orderOpt = orderRepository.findById(id);
         if (orderOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -149,16 +150,17 @@ public class OrderController {
         OrderEntity order = orderOpt.get();
 
         // SECURITY CHECK: Admin, Sender, or Assigned Driver
-        // Note: Legacy orders may have null sender - allow access if sender is null
         if (!currentUserService.isAdmin()) {
             boolean isOwner = false;
             com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
             com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
 
-            // Allow access if sender is null (legacy order)
+            // SECURITY FIX: Legacy orders (null sender) should only be accessible by admin
             if (order.getSender() == null) {
-                isOwner = true;
-            } else if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
+                return ResponseEntity.status(403).body(Map.of("error", "Legacy order - contact admin for tracking"));
+            }
+
+            if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
                 isOwner = true;
             }
             if (currentDriver != null && order.getAssignedDriver() != null
@@ -170,20 +172,60 @@ public class OrderController {
             }
         }
 
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("order", orderToMap(order));
+        // Build TrackOrderResponse DTO
+        com.umdelivery.api.dto.TrackOrderResponse response = new com.umdelivery.api.dto.TrackOrderResponse();
+        response.setOrderId(order.getId().toString());
+        response.setStatus(order.getStatus());
+        response.setDescription(order.getDescription());
+        response.setRequiresCare(order.getRequiresCare());
+        response.setPriority(order.getPriority());
 
-        // Include Driver Location if assigned
-        if (order.getAssignedDriver() != null && order.getAssignedDriver().getCurrentLocation() != null) {
-            Map<String, Object> loc = new LinkedHashMap<>();
-            loc.put("lat", order.getAssignedDriver().getCurrentLocation().getLatitude());
-            loc.put("lng", order.getAssignedDriver().getCurrentLocation().getLongitude());
-            response.put("driverLocation", loc);
+        // Pickup coords - NULL if location has no coords (not 0.0!)
+        LocationEntity pickup = order.getPickupLocation();
+        if (pickup != null && pickup.getLatitude() != null && pickup.getLongitude() != null) {
+            response.setPickupCoords(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
+                    pickup.getLatitude(), pickup.getLongitude()));
+        }
+        // else: pickupCoords remains null
+
+        // Delivery coords - NULL if location has no coords
+        LocationEntity delivery = order.getDeliveryLocation();
+        if (delivery != null && delivery.getLatitude() != null && delivery.getLongitude() != null) {
+            response.setDeliveryCoords(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
+                    delivery.getLatitude(), delivery.getLongitude()));
         }
 
-        // Include Path
-        List<String> path = persistenceService.getPathForOrder(order);
-        response.put("path", path);
+        // Driver location - NULL if no driver or driver has no location
+        com.umdelivery.api.entity.DriverEntity driver = order.getAssignedDriver();
+        if (driver != null && driver.getCurrentLocation() != null) {
+            LocationEntity driverLoc = driver.getCurrentLocation();
+            if (driverLoc.getLatitude() != null && driverLoc.getLongitude() != null) {
+                response.setDriverLocation(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
+                        driverLoc.getLatitude(), driverLoc.getLongitude()));
+            }
+        }
+
+        // Route path - convert location names to coordinates for the route line on map
+        List<String> pathNames = persistenceService.getPathForOrder(order);
+        if (pathNames != null && !pathNames.isEmpty()) {
+            List<com.umdelivery.api.dto.TrackOrderResponse.Coordinates> routeCoords = new ArrayList<>();
+            for (String locName : pathNames) {
+                // Look up location by name to get coordinates
+                Optional<LocationEntity> locOpt = locationRepository.findByName(locName);
+                if (locOpt.isPresent()) {
+                    LocationEntity loc = locOpt.get();
+                    if (loc.getLatitude() != null && loc.getLongitude() != null) {
+                        routeCoords.add(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
+                                loc.getLatitude(), loc.getLongitude()));
+                    }
+                }
+            }
+            if (!routeCoords.isEmpty()) {
+                response.setRoutePath(routeCoords);
+            }
+        }
+
+        response.setLastUpdate(OffsetDateTime.now().toString());
 
         return ResponseEntity.ok(response);
     }

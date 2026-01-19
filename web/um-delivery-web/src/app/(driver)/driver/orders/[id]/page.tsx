@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, use } from 'react';
-import { OrderDetail, OrderStatus } from '@/lib/types';
+import { OrderDetail, OrderStatus, OrderTrack } from '@/lib/types';
 import { apiClient } from '@/lib/api';
 import { StatusBadge } from '@/components/ui/Badges';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isUpdating, setIsUpdating] = useState(false);
-    const [trackData, setTrackData] = useState<any>(null);
+    const [trackData, setTrackData] = useState<OrderTrack | null>(null);
 
     // Rating state
     const [driverHasRated, setDriverHasRated] = useState(false);
@@ -143,7 +143,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             <div className="flex-1 pb-32"> {/* Padding for bottom bar */}
 
                 {/* 2. Map Section (Conditional) */}
-                {isActive && trackData && (
+                {isActive && trackData && trackData.pickupCoords && trackData.deliveryCoords ? (
                     <div className="h-48 w-full bg-slate-200 relative mb-4">
                         <EnhancedMap
                             height="100%"
@@ -151,10 +151,10 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                             orders={[{
                                 id: order.id,
                                 code: order.orderCode,
-                                pickupLat: trackData.pickupCoords?.lat || 0,
-                                pickupLng: trackData.pickupCoords?.lng || 0,
-                                deliveryLat: trackData.deliveryCoords?.lat || 0,
-                                deliveryLng: trackData.deliveryCoords?.lng || 0,
+                                pickupLat: trackData.pickupCoords.lat,
+                                pickupLng: trackData.pickupCoords.lng,
+                                deliveryLat: trackData.deliveryCoords.lat,
+                                deliveryLng: trackData.deliveryCoords.lng,
                                 status: order.status
                             }]}
                             drivers={trackData.driverLocation ? [{
@@ -164,11 +164,18 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                                 lng: trackData.driverLocation.lng,
                                 status: 'delivering'
                             }] : []}
-                            routePath={trackData.routePath}
+                            routePath={trackData.routePath ?? undefined}
                         />
                         <div className="absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-slate-50 to-transparent pointer-events-none" />
                     </div>
-                )}
+                ) : isActive && trackData ? (
+                    <div className="h-48 w-full bg-slate-100 relative mb-4 flex items-center justify-center">
+                        <div className="text-center p-4">
+                            <Navigation className="h-6 w-6 text-slate-400 mx-auto mb-1" />
+                            <p className="text-xs text-slate-500 font-medium">Location pending</p>
+                        </div>
+                    </div>
+                ) : null}
 
                 <div className="px-4 space-y-4">
 

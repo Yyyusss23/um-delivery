@@ -268,9 +268,11 @@ export default function DriverDashboardPage() {
                                             <div className="text-right">
                                                 <div className="flex items-center justify-end text-lg font-bold text-green-600">
                                                     <span className="text-sm font-medium mr-1">RM</span>
-                                                    {order.offerPrice ? order.offerPrice.toFixed(2) : '0.00'}
+                                                    {order.offerPrice != null ? order.offerPrice.toFixed(2) : '—'}
                                                 </div>
-                                                <span className="text-xs text-muted-foreground">Offer</span>
+                                                <span className="text-xs text-muted-foreground">
+                                                    {order.offerPrice != null ? 'Offer' : 'No offer set'}
+                                                </span>
                                             </div>
                                         </div>
                                     </CardHeader>

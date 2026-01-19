@@ -36,6 +36,12 @@ public class BidController {
             if (order == null)
                 return ResponseEntity.notFound().build();
 
+            // INVARIANT: Legacy orders (null sender) must never be accessible to non-admins
+            if (order.getSender() == null) {
+                return ResponseEntity.status(403)
+                        .body(Map.of("error", "Legacy order - contact admin"));
+            }
+
             if (!order.getSender().getId().equals(currentUser.getId())) {
                 return ResponseEntity.status(403)
                         .body(Map.of("error", "Access denied: You are not the sender of this order"));

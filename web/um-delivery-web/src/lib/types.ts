@@ -72,12 +72,12 @@ export interface OrderDetail extends Order {
 export interface OrderTrack {
     orderId: string;
     status: OrderStatus;
-    driverLocation?: { lat: number; lng: number };
-    pickupCoords: { lat: number; lng: number };
-    deliveryCoords: { lat: number; lng: number };
-    estimatedArrival?: string;
-    etaMessage?: string;
-    routePath?: Array<{ lat: number; lng: number }>;
+    driverLocation?: { lat: number; lng: number } | null;
+    pickupCoords?: { lat: number; lng: number } | null;  // null means unavailable
+    deliveryCoords?: { lat: number; lng: number } | null;
+    estimatedArrival?: string;  // Optional - backend doesn't populate yet
+    etaMessage?: string;        // Optional - backend doesn't populate yet
+    routePath?: Array<{ lat: number; lng: number }> | null;
     description?: string;
     requiresCare?: boolean;
     priority?: number;

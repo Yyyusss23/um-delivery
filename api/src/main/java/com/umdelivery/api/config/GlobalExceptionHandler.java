@@ -57,10 +57,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> handleAllExceptions(Exception ex, WebRequest request) {
-        System.out.println("DEBUG: Global Exception Caught!");
-        System.out.println("Exception: " + ex.getClass().getName());
-        System.out.println("Message: " + ex.getMessage());
-        ex.printStackTrace();
+        // Use SLF4J for proper logging
+        org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        log.error("Unhandled exception: {} - {}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
 
         Map<String, Object> body = new HashMap<>();
         body.put("error", ex.getClass().getSimpleName());

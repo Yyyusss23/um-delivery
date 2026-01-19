@@ -21,6 +21,8 @@ public interface LocationRepository extends JpaRepository<LocationEntity, UUID> 
 
     List<LocationEntity> findByType(String type);
 
+    Optional<LocationEntity> findByName(String name);
+
     @Query("SELECT l FROM LocationEntity l WHERE LOWER(l.name) LIKE LOWER(CONCAT('%', :query, '%'))")
     List<LocationEntity> searchByName(@Param("query") String query);
 

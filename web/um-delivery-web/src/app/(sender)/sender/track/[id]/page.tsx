@@ -316,7 +316,7 @@ export default function SenderTrackingPage() {
 
             {/* Map Area */}
             <div className="h-[40vh] w-full bg-slate-100 relative">
-                {track && (
+                {track && track.pickupCoords && track.deliveryCoords ? (
                     <EnhancedMap
                         height="100%"
                         className="w-full h-full"
@@ -337,9 +337,17 @@ export default function SenderTrackingPage() {
                             status: 'delivering'
                         }] : []}
                         followDriver={track.status === OrderStatus.DELIVERING && track.driverLocation ? 'assigned-driver' : null}
-                        routePath={track.routePath}
+                        routePath={track.routePath ?? undefined}
                         showClustering={false}
                     />
+                ) : (
+                    <div className="absolute inset-0 flex items-center justify-center bg-slate-50">
+                        <div className="text-center p-4">
+                            <MapPin className="h-8 w-8 text-slate-400 mx-auto mb-2" />
+                            <p className="text-sm text-slate-500 font-medium">Location pending</p>
+                            <p className="text-xs text-slate-400 mt-1">Coordinates not yet available</p>
+                        </div>
+                    </div>
                 )}
             </div>
 

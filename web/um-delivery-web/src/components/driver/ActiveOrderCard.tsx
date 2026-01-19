@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Order, OrderStatus } from '@/lib/types';
+import { Order, OrderStatus, OrderTrack } from '@/lib/types';
 import { apiClient } from '@/lib/api';
 import { showToast } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
@@ -108,7 +108,7 @@ interface ActiveOrderCardProps {
 
 export function ActiveOrderCard({ order, onUpdate }: ActiveOrderCardProps) {
     const [isUpdating, setIsUpdating] = useState(false);
-    const [trackData, setTrackData] = useState<any>(null);
+    const [trackData, setTrackData] = useState<OrderTrack | null>(null);
 
     // Fetch tracking data specifically for this order
     useEffect(() => {
@@ -188,17 +188,17 @@ export function ActiveOrderCard({ order, onUpdate }: ActiveOrderCardProps) {
 
             {/* Map View */}
             <div className="h-48 w-full bg-slate-100 relative border-b border-slate-100">
-                {trackData ? (
+                {trackData && trackData.pickupCoords && trackData.deliveryCoords ? (
                     <EnhancedMap
                         height="100%"
                         className="w-full h-full"
                         orders={[{
                             id: order.id,
                             code: order.orderCode,
-                            pickupLat: trackData.pickupCoords?.lat || 0,
-                            pickupLng: trackData.pickupCoords?.lng || 0,
-                            deliveryLat: trackData.deliveryCoords?.lat || 0,
-                            deliveryLng: trackData.deliveryCoords?.lng || 0,
+                            pickupLat: trackData.pickupCoords.lat,
+                            pickupLng: trackData.pickupCoords.lng,
+                            deliveryLat: trackData.deliveryCoords.lat,
+                            deliveryLng: trackData.deliveryCoords.lng,
                             status: order.status
                         }]}
                         drivers={trackData.driverLocation ? [{
@@ -208,9 +208,16 @@ export function ActiveOrderCard({ order, onUpdate }: ActiveOrderCardProps) {
                             lng: trackData.driverLocation.lng,
                             status: 'delivering'
                         }] : []}
-                        routePath={trackData.routePath}
+                        routePath={trackData.routePath ?? undefined}
                         showClustering={false}
                     />
+                ) : trackData ? (
+                    <div className="absolute inset-0 flex items-center justify-center bg-slate-50">
+                        <div className="text-center p-4">
+                            <Navigation className="h-6 w-6 text-slate-400 mx-auto mb-1" />
+                            <p className="text-xs text-slate-500 font-medium">Location pending</p>
+                        </div>
+                    </div>
                 ) : (
                     <div className="absolute inset-0 flex items-center justify-center text-slate-400">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

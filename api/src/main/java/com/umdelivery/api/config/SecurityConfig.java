@@ -54,8 +54,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore((request, response, chain) -> {
-                    jakarta.servlet.http.HttpServletRequest req = (jakarta.servlet.http.HttpServletRequest) request;
-                    System.out.println("SECURITY DEBUG: " + req.getMethod() + " " + req.getRequestURI());
+                    // Debug logging removed for production
                     chain.doFilter(request, response);
                 }, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter,
