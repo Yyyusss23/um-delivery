@@ -436,6 +436,49 @@ class ApiClient {
         return res.driver;
     }
 
+    async uploadDriverDocument(file: File, type: 'photo' | 'papers'): Promise<{ success: boolean; message: string; type: string }> {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('type', type);
+
+        // Uses standard fetch because we need FormData handling (not JSON)
+        // Manual auth header construction
+        let token = this.token;
+        if (!token && typeof window !== 'undefined') {
+            token = localStorage.getItem('um_delivery_token');
+        }
+
+        const res = await fetch(`${this.baseUrl}/driver/documents/upload`, {
+            method: 'POST',
+            headers: {
+                ...(token && { Authorization: `Bearer ${token}` }),
+                // Do NOT set Content-Type: multipart/form-data, browser sets it with boundary
+            },
+            body: formData,
+        });
+
+        if (!res.ok) {
+            const error = await res.json().catch(() => ({}));
+            throw new Error(error.error || error.message || 'Upload failed');
+        }
+
+        return await res.json();
+    }
+
+    async getDriverDocuments(): Promise<{
+        driverId: string;
+        vehiclePhotoUrl: string | null;
+        hasVehiclePhoto: boolean;
+        vehiclePapers: string | null;
+        hasVehiclePapers: boolean;
+    }> {
+        return this.request('/driver/documents');
+    }
+
+    async deleteDriverDocument(type: 'photo' | 'papers'): Promise<{ success: boolean; message: string; type: string }> {
+        return this.request(`/driver/documents/${type}`, { method: 'DELETE' });
+    }
+
     // ==========================================
     // Sender
     // ==========================================

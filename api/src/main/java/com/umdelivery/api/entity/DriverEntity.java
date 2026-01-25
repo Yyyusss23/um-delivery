@@ -49,7 +49,7 @@ public class DriverEntity implements UserDetails {
     @Column(name = "current_load")
     private Integer currentLoad = 0;
 
-    @Column(name = "vehicle_papers")
+    @Column(name = "vehicle_papers", columnDefinition = "TEXT")
     private String vehiclePapers;
 
     @Column(name = "email")
@@ -58,7 +58,7 @@ public class DriverEntity implements UserDetails {
     @Column(name = "phone")
     private String phone;
 
-    @Column(name = "vehicle_photo_url")
+    @Column(name = "vehicle_photo_url", columnDefinition = "TEXT")
     private String vehiclePhotoUrl;
 
     @Column(name = "has_carrier_bag")
