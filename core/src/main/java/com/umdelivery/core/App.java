@@ -5,18 +5,18 @@ import com.umdelivery.core.graph.*;
 import com.umdelivery.core.model.*;
 import com.umdelivery.core.service.DispatchService;
 import com.umdelivery.core.store.*;
-import java.util.Scanner;
+
+import com.umdelivery.core.ds.MyIterator;
 
 /**
- * Console application entry point for UM Delivery System.
- * REWRITTEN: strict no-library implementation for Data Structures.
+ * Console entry point used for local demo/testing of core features.
  */
 public class App {
     private final CampusGraph graph;
     private final OrderStore orderStore;
     private final DriverStore driverStore;
     private final DispatchService dispatchService;
-    private final Scanner scanner;
+    private final java.io.BufferedReader reader;
     private long orderSequence = 1;
 
     public App() {
@@ -24,7 +24,7 @@ public class App {
         this.orderStore = new OrderStore();
         this.driverStore = new DriverStore();
         this.dispatchService = new DispatchService(orderStore, driverStore, graph);
-        this.scanner = new Scanner(System.in);
+        this.reader = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
     }
 
     public static void main(String[] args) {
@@ -41,8 +41,8 @@ public class App {
                 "Science Block", "Sports Complex", "Hostel A", "Hostel B",
                 "Admin Building", "Student Center"
         };
-        for (String loc : locations) {
-            graph.addLocation(loc);
+        for (int i = 0; i < locations.length; i++) {
+            graph.addLocation(locations[i]);
         }
 
         graph.addRoute("Main Gate", "Library", 100);
@@ -81,7 +81,7 @@ public class App {
     public void run() {
         while (true) {
             printMainMenu();
-            String choice = scanner.nextLine().trim();
+            String choice = readLine();
 
             switch (choice) {
                 case "1":
@@ -114,6 +114,15 @@ public class App {
         }
     }
 
+    private String readLine() {
+        try {
+            String line = reader.readLine();
+            return line != null ? line.trim() : "";
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
     private void printMainMenu() {
         System.out.println("\n========================================");
         System.out.println("    UM CAMPUS DELIVERY SYSTEM");
@@ -138,7 +147,7 @@ public class App {
             System.out.println("0. Back");
             System.out.print("Select: ");
 
-            String choice = scanner.nextLine().trim();
+            String choice = readLine();
             switch (choice) {
                 case "1":
                     addLocation();
@@ -159,7 +168,7 @@ public class App {
 
     private void addLocation() {
         System.out.print("Enter location name: ");
-        String name = scanner.nextLine().trim();
+        String name = readLine();
         if (name.isEmpty() || graph.hasLocation(name)) {
             System.out.println("Invalid or duplicate location.");
             return;
@@ -170,12 +179,12 @@ public class App {
 
     private void addRoute() {
         System.out.print("From: ");
-        String from = scanner.nextLine().trim();
+        String from = readLine();
         System.out.print("To: ");
-        String to = scanner.nextLine().trim();
+        String to = readLine();
         System.out.print("Distance: ");
         try {
-            int distance = Integer.parseInt(scanner.nextLine().trim());
+            int distance = Integer.parseInt(readLine());
             graph.addRoute(from, to, distance);
             System.out.println("Route added.");
         } catch (NumberFormatException e) {
@@ -193,7 +202,7 @@ public class App {
             System.out.println("0. Back");
             System.out.print("Select: ");
 
-            String choice = scanner.nextLine().trim();
+            String choice = readLine();
             switch (choice) {
                 case "1":
                     createOrder();
@@ -215,21 +224,21 @@ public class App {
 
     private void createOrder() {
         System.out.print("Order ID: ");
-        String id = scanner.nextLine().trim();
+        String id = readLine();
         if (orderStore.hasOrder(id)) {
             System.out.println("Exists.");
             return;
         }
         System.out.print("Student: ");
-        String student = scanner.nextLine().trim();
+        String student = readLine();
         System.out.print("Pickup: ");
-        String pickup = scanner.nextLine().trim();
+        String pickup = readLine();
         System.out.print("Delivery: ");
-        String delivery = scanner.nextLine().trim();
+        String delivery = readLine();
         System.out.print("Priority (1/2): ");
         int prio = 2;
         try {
-            prio = Integer.parseInt(scanner.nextLine().trim());
+            prio = Integer.parseInt(readLine());
         } catch (Exception e) {
         }
 
@@ -240,13 +249,15 @@ public class App {
 
     private void viewAllOrders() {
         MyLinkedList<DeliveryOrder> orders = orderStore.getAllOrders();
-        for (DeliveryOrder o : orders)
-            System.out.println(o);
+        MyIterator<DeliveryOrder> it = orders.iterator();
+        while (it.hasNext()) {
+            System.out.println(it.next());
+        }
     }
 
     private void viewOrdersByStatus() {
         System.out.println("1.PENDING 2.ASSIGNED 3.DELIVERING 4.DELIVERED 5.CANCELLED");
-        String ch = scanner.nextLine().trim();
+        String ch = readLine();
         OrderStatus s = OrderStatus.PENDING;
         if (ch.equals("2"))
             s = OrderStatus.ASSIGNED;
@@ -258,13 +269,15 @@ public class App {
             s = OrderStatus.CANCELLED;
 
         MyLinkedList<DeliveryOrder> orders = orderStore.getOrdersByStatus(s);
-        for (DeliveryOrder o : orders)
-            System.out.println(o);
+        MyIterator<DeliveryOrder> it = orders.iterator();
+        while (it.hasNext()) {
+            System.out.println(it.next());
+        }
     }
 
     private void viewOrderDetails() {
         System.out.print("ID: ");
-        DeliveryOrder o = orderStore.getOrderById(scanner.nextLine().trim());
+        DeliveryOrder o = orderStore.getOrderById(readLine());
         if (o != null)
             System.out.println(o);
         else
@@ -274,7 +287,7 @@ public class App {
     private void manageDrivers() {
         while (true) {
             System.out.println("\n1.Add 2.ViewAll 3.ViewAvail 4.Details 0.Back");
-            String ch = scanner.nextLine().trim();
+            String ch = readLine();
             switch (ch) {
                 case "1":
                     addDriver();
@@ -283,18 +296,23 @@ public class App {
                     MyLinkedList<Driver> all = driverStore.getAllDrivers();
                     if (all.isEmpty())
                         System.out.println("No drivers found.");
-                    else
-                        for (Driver r : all)
-                            System.out.println(r);
+                    else {
+                        MyIterator<Driver> it = all.iterator();
+                        while (it.hasNext()) {
+                            System.out.println(it.next());
+                        }
+                    }
                     break;
                 case "3":
                     MyLinkedList<Driver> avail = driverStore.getAvailableDrivers();
-                    for (Driver r : avail)
-                        System.out.println(r);
+                    MyIterator<Driver> it = avail.iterator();
+                    while (it.hasNext()) {
+                        System.out.println(it.next());
+                    }
                     break;
                 case "4":
                     System.out.print("ID: ");
-                    Driver r = driverStore.getDriverById(scanner.nextLine().trim());
+                    Driver r = driverStore.getDriverById(readLine());
                     System.out.println(r != null ? r : "Not found");
                     break;
                 case "0":
@@ -305,11 +323,11 @@ public class App {
 
     private void addDriver() {
         System.out.print("ID: ");
-        String id = scanner.nextLine().trim();
+        String id = readLine();
         System.out.print("Name: ");
-        String name = scanner.nextLine().trim();
+        String name = readLine();
         System.out.print("Location (Node Name): ");
-        String loc = scanner.nextLine().trim();
+        String loc = readLine();
         // Console app uses Node Name primarily
         driverStore.addDriver(new Driver(id, name, loc));
         System.out.println("Added.");
@@ -318,7 +336,7 @@ public class App {
     private void dispatchMenu() {
         while (true) {
             System.out.println("\n1.Assign 2.Complete 3.Cancel 4.NextPending 0.Back");
-            String ch = scanner.nextLine().trim();
+            String ch = readLine();
             switch (ch) {
                 case "1":
                     assignOrder();
@@ -341,9 +359,9 @@ public class App {
 
     private void assignOrder() {
         System.out.print("Order ID: ");
-        String oid = scanner.nextLine().trim();
+        String oid = readLine();
         System.out.print("Driver ID: ");
-        String rid = scanner.nextLine().trim();
+        String rid = readLine();
         PathResult res = dispatchService.assignOrder(oid, rid);
         if (res != null) {
             System.out.println("Assigned. Dist: " + res.getTotalDistance());
@@ -353,34 +371,36 @@ public class App {
 
     private void completeOrder() {
         System.out.print("Order ID: ");
-        if (dispatchService.completeOrder(scanner.nextLine().trim()))
+        if (dispatchService.completeOrder(readLine()))
             System.out.println("Completed.");
     }
 
     private void cancelOrder() {
         System.out.print("Order ID: ");
-        if (dispatchService.cancelOrder(scanner.nextLine().trim()))
+        if (dispatchService.cancelOrder(readLine()))
             System.out.println("Cancelled.");
     }
 
     private void searchMenu() {
         System.out.println("1.By OrderID 2.By Student");
-        String ch = scanner.nextLine().trim();
+        String ch = readLine();
         if (ch.equals("1"))
             viewOrderDetails();
         if (ch.equals("2")) {
             System.out.print("Name: ");
-            MyLinkedList<DeliveryOrder> list = orderStore.searchByStudentName(scanner.nextLine().trim());
-            for (DeliveryOrder o : list)
-                System.out.println(o);
+            MyLinkedList<DeliveryOrder> list = orderStore.searchByStudentName(readLine());
+            MyIterator<DeliveryOrder> it = list.iterator();
+            while (it.hasNext()) {
+                System.out.println(it.next());
+            }
         }
     }
 
     private void pathfindingDemo() {
         System.out.print("From: ");
-        String f = scanner.nextLine().trim();
+        String f = readLine();
         System.out.print("To: ");
-        String t = scanner.nextLine().trim();
+        String t = readLine();
         PathResult r = dispatchService.calculatePath(f, t);
         System.out.println(r.isReachable() ? r : "Unreachable");
     }

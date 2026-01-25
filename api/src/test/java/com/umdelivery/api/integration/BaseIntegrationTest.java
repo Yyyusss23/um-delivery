@@ -47,9 +47,22 @@ public abstract class BaseIntegrationTest {
         // needed
     }
 
-    protected String createTestUser(String email, String role) {
+    public static class TestUser {
+        public String token;
+        public UserEntity user;
+        public DriverEntity driver; // Optional
+    }
+
+    protected TestUser createTestUser(String email, String role) {
+        TestUser result = new TestUser();
+
         if (userRepository.findByEmail(email).isPresent()) {
-            return jwtService.generateToken(userRepository.findByEmail(email).get());
+            UserEntity u = userRepository.findByEmail(email).get();
+            result.user = u;
+            result.token = jwtService.generateToken(u);
+            // Try fetch driver
+            driverRepository.findByUser_Id(u.getId()).ifPresent(d -> result.driver = d);
+            return result;
         }
 
         UserEntity user = new UserEntity();
@@ -58,19 +71,22 @@ public abstract class BaseIntegrationTest {
         user.setPasswordHash(passwordEncoder.encode("password"));
         user.setRole(role);
 
-        userRepository.save(user);
+        result.user = userRepository.save(user);
 
-        if (role.equals("DRIVER")) {
+        if ("DRIVER".equals(role)) {
             DriverEntity driver = new DriverEntity();
-            driver.setDriverCode("DR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+            driver.setDriverCode("DR-" + System.currentTimeMillis());
+            driver.setName("Test Driver");
             driver.setAccountStatus("active");
-            driver.setName(user.getFullName());
-            driver.setEmail(email);
-            driver.setPhone("0123456789");
+            driver.setEmail(email); // Keep original email setting
+            driver.setPhone("0123456789"); // Keep original phone setting
             driver.setUser(user);
-            driverRepository.save(driver);
+            // ADDED: Fix RIDER_ID constraint
+            driver.setRiderId("R-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase());
+            result.driver = driverRepository.save(driver);
         }
 
-        return jwtService.generateToken(user);
+        result.token = jwtService.generateToken(user);
+        return result;
     }
 }

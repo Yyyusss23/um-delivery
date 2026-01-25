@@ -94,7 +94,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<com.umdelivery.api.dto.UserDto> getCurrentUser() {
+    public ResponseEntity<com.umdelivery.api.dto.UserDTO> getCurrentUser() {
         try {
             var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
             if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
@@ -105,7 +105,8 @@ public class AuthController {
             var user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new RuntimeException("User not found"));
 
-            var userDto = new com.umdelivery.api.dto.UserDto(user);
+            var userDto = new com.umdelivery.api.dto.UserDTO(user.getId(), user.getFullName(), user.getRole(),
+                    user.getEmail(), user.getPhone());
 
             // Use case-insensitive check for driver role
             if ("DRIVER".equalsIgnoreCase(user.getRole())) {

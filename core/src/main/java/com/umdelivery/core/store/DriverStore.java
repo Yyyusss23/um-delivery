@@ -1,8 +1,9 @@
 package com.umdelivery.core.store;
 
 import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyIterator;
 import com.umdelivery.core.ds.MyLinkedList;
-import com.umdelivery.core.model.Driver; // Assuming this model will also be renamed/created
+import com.umdelivery.core.model.Driver;
 import com.umdelivery.core.model.DriverStatus;
 
 /**
@@ -33,9 +34,9 @@ public class DriverStore {
 
     public MyLinkedList<Driver> getAvailableDrivers() {
         MyLinkedList<Driver> available = new MyLinkedList<>();
-        // Iterate over values in custom map
-        for (MyHashMap.Entry<String, Driver> entry : driversById.entrySet()) {
-            Driver driver = entry.getValue();
+        MyIterator<MyHashMap.Entry<String, Driver>> iter = driversById.entries().iterator();
+        while (iter.hasNext()) {
+            Driver driver = iter.next().getValue();
             if (driver.getStatus() == DriverStatus.AVAILABLE) {
                 available.addLast(driver);
             }

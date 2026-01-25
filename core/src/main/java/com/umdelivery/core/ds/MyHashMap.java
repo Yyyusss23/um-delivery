@@ -10,7 +10,7 @@ package com.umdelivery.core.ds;
  * - containsKey: O(1) average
  */
 public class MyHashMap<K, V> {
-    private static final int DEFAULT_CAPACITY = 16;
+    private static final int DEFAULT_CAPACITY = 256;
 
     // Entry class for the linked list nodes in buckets
     public static class Entry<K, V> {
@@ -43,10 +43,22 @@ public class MyHashMap<K, V> {
         this.size = 0;
     }
 
+    // Safe key comparison (handles null keys)
+    private boolean keysEqual(K a, K b) {
+        if (a == b)
+            return true;
+        if (a == null || b == null)
+            return false;
+        return a.equals(b);
+    }
+
+    // Safe bucket index (handles Integer.MIN_VALUE)
     private int getBucketIndex(K key) {
         if (key == null)
             return 0;
-        return Math.abs(key.hashCode() % capacity);
+        int h = key.hashCode();
+        h = h & 0x7fffffff; // clear sign bit
+        return h % capacity;
     }
 
     public void put(K key, V value) {
@@ -55,7 +67,7 @@ public class MyHashMap<K, V> {
 
         // Check if key exists
         while (head != null) {
-            if (head.key.equals(key)) {
+            if (keysEqual(head.key, key)) {
                 head.value = value;
                 return;
             }
@@ -68,8 +80,6 @@ public class MyHashMap<K, V> {
         Entry<K, V> newEntry = new Entry<>(key, value);
         newEntry.next = head;
         buckets[index] = newEntry;
-
-        // Simple resize check? Keeping it simple for now as size grows
     }
 
     public V get(K key) {
@@ -77,7 +87,7 @@ public class MyHashMap<K, V> {
         Entry<K, V> head = buckets[index];
 
         while (head != null) {
-            if (head.key.equals(key)) {
+            if (keysEqual(head.key, key)) {
                 return head.value;
             }
             head = head.next;
@@ -86,48 +96,88 @@ public class MyHashMap<K, V> {
     }
 
     public V getOrDefault(K key, V defaultValue) {
-        V value = get(key);
-        return value != null ? value : defaultValue;
+        int index = getBucketIndex(key);
+        Entry<K, V> head = buckets[index];
+
+        while (head != null) {
+            if (keysEqual(head.key, key)) {
+                return head.value;
+            }
+            head = head.next;
+        }
+        return defaultValue;
     }
 
+    // Proper containsKey (works even if value is null)
     public boolean containsKey(K key) {
-        return get(key) != null;
+        int index = getBucketIndex(key);
+        Entry<K, V> head = buckets[index];
+
+        while (head != null) {
+            if (keysEqual(head.key, key)) {
+                return true;
+            }
+            head = head.next;
+        }
+        return false;
     }
 
-    public MyLinkedList<K> keySet() {
-        MyLinkedList<K> keys = new MyLinkedList<>();
+    public MyLinkedList<K> keys() {
+        MyLinkedList<K> result = new MyLinkedList<>();
         for (int i = 0; i < capacity; i++) {
             Entry<K, V> head = buckets[i];
             while (head != null) {
-                keys.addLast(head.key);
+                result.addLast(head.key);
                 head = head.next;
             }
         }
-        return keys;
+        return result;
     }
 
-    public MyLinkedList<Entry<K, V>> entrySet() {
-        MyLinkedList<Entry<K, V>> entries = new MyLinkedList<>();
+    public MyLinkedList<Entry<K, V>> entries() {
+        MyLinkedList<Entry<K, V>> result = new MyLinkedList<>();
         for (int i = 0; i < capacity; i++) {
             Entry<K, V> head = buckets[i];
             while (head != null) {
-                entries.addLast(head);
+                result.addLast(head);
                 head = head.next;
             }
         }
-        return entries;
+        return result;
     }
 
     public MyLinkedList<V> values() {
-        MyLinkedList<V> values = new MyLinkedList<>();
+        MyLinkedList<V> result = new MyLinkedList<>();
         for (int i = 0; i < capacity; i++) {
             Entry<K, V> head = buckets[i];
             while (head != null) {
-                values.addLast(head.value);
+                result.addLast(head.value);
                 head = head.next;
             }
         }
-        return values;
+        return result;
+    }
+
+    // Remove entry by key
+    public V remove(K key) {
+        int index = getBucketIndex(key);
+        Entry<K, V> head = buckets[index];
+        Entry<K, V> prev = null;
+
+        while (head != null) {
+            if (keysEqual(head.key, key)) {
+                if (prev != null) {
+                    prev.next = head.next;
+                } else {
+                    buckets[index] = head.next;
+                }
+                size--;
+                return head.value;
+            }
+            prev = head;
+            head = head.next;
+        }
+        return null;
     }
 
     public int size() {

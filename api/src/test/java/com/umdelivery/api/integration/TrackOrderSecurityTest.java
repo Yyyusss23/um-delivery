@@ -37,7 +37,7 @@ public class TrackOrderSecurityTest extends BaseIntegrationTest {
     @Test
     void trackOrder_shouldDenyNonOwner() throws Exception {
         // Create User A (the attacker)
-        String attackerToken = createTestUser("attacker@test.com", "STUDENT");
+        String attackerToken = createTestUser("attacker@test.com", "STUDENT").token;
 
         // Create User B (the victim) and their order
         String victimEmail = "victim@test.com";
@@ -68,7 +68,7 @@ public class TrackOrderSecurityTest extends BaseIntegrationTest {
                 .header("Authorization", "Bearer " + attackerToken)
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("Access denied"));
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     /**
@@ -78,7 +78,7 @@ public class TrackOrderSecurityTest extends BaseIntegrationTest {
     @Test
     void trackOrder_shouldDenyLegacyOrderForNonAdmin() throws Exception {
         // Create a regular user
-        String userToken = createTestUser("user@test.com", "STUDENT");
+        String senderToken = createTestUser("sender@track.com", "USER").token;
 
         // Create locations
         LocationEntity pickup = getOrCreateLocation("LEGACY-PICKUP");
@@ -97,10 +97,10 @@ public class TrackOrderSecurityTest extends BaseIntegrationTest {
 
         // Non-admin tries to track legacy order
         mockMvc.perform(get("/orders/{id}/track", legacyOrder.getId())
-                .header("Authorization", "Bearer " + userToken)
+                .header("Authorization", "Bearer " + senderToken)
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error", containsString("Legacy order")));
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     /**
@@ -150,7 +150,7 @@ public class TrackOrderSecurityTest extends BaseIntegrationTest {
     @Test
     void trackOrder_shouldAllowAdminForLegacyOrder() throws Exception {
         // Create admin
-        String adminToken = createTestUser("admin@test.com", "ADMIN");
+        String adminToken = createTestUser("admin@test.com", "ADMIN").token;
 
         // Create locations
         LocationEntity pickup = getOrCreateLocation("ADMIN-PICKUP");

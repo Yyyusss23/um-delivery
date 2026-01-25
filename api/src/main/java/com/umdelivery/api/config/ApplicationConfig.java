@@ -16,31 +16,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class ApplicationConfig {
 
     private final UserRepository userRepository;
-    private final com.umdelivery.api.repository.DriverRepository driverRepository;
 
-    public ApplicationConfig(UserRepository userRepository,
-            com.umdelivery.api.repository.DriverRepository driverRepository) {
+    public ApplicationConfig(UserRepository userRepository) {
         this.userRepository = userRepository;
-        this.driverRepository = driverRepository;
     }
 
     @Bean
     public UserDetailsService userDetailsService() {
-        return username -> {
-            // Priority 1: Check standard users (students, admins)
-            java.util.Optional<com.umdelivery.api.entity.UserEntity> user = userRepository.findByEmail(username);
-            if (user.isPresent()) {
-                return user.get();
-            }
-
-            // Priority 2: Check drivers
-            java.util.Optional<com.umdelivery.api.entity.DriverEntity> driver = driverRepository.findByEmail(username);
-            if (driver.isPresent()) {
-                return driver.get();
-            }
-
-            throw new UsernameNotFoundException("User not found: " + username);
-        };
+        return username -> userRepository.findByEmail(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }
 
     @Bean

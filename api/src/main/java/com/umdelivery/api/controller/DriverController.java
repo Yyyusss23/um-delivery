@@ -2,6 +2,7 @@ package com.umdelivery.api.controller;
 
 import com.umdelivery.api.entity.DriverEntity;
 import com.umdelivery.api.repository.DriverRepository;
+import com.umdelivery.api.service.RiderSearchService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,87 +20,112 @@ public class DriverController {
     private final com.umdelivery.api.repository.OrderRepository orderRepository;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     private final com.umdelivery.api.service.CurrentUserService currentUserService;
+    private final com.umdelivery.api.security.policy.AuthorizationService authorizationService;
+    private final RiderSearchService riderSearchService;
+    private final com.umdelivery.api.service.DriverRoutePlannerService routePlannerService;
 
     public DriverController(DriverRepository driverRepository,
             com.umdelivery.api.repository.OrderRepository orderRepository,
             com.fasterxml.jackson.databind.ObjectMapper objectMapper,
-            com.umdelivery.api.service.CurrentUserService currentUserService) {
+            com.umdelivery.api.service.CurrentUserService currentUserService,
+            com.umdelivery.api.security.policy.AuthorizationService authorizationService,
+            RiderSearchService riderSearchService,
+            com.umdelivery.api.service.DriverRoutePlannerService routePlannerService) {
         this.driverRepository = driverRepository;
         this.orderRepository = orderRepository;
         this.objectMapper = objectMapper;
         this.currentUserService = currentUserService;
+        this.authorizationService = authorizationService;
+        this.riderSearchService = riderSearchService;
+        this.routePlannerService = routePlannerService;
+    }
+
+    /**
+     * Get optimized route plan for driver.
+     * Supports ?mode=fast (BFS) or default (Accurate/Dijkstra).
+     */
+    @GetMapping("/{id}/route-plan")
+    public ResponseEntity<com.umdelivery.api.dto.RoutePlanDTO> getRoutePlan(
+            @PathVariable("id") UUID id,
+            @RequestParam(value = "mode", defaultValue = "accurate") String mode) {
+
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.VIEW,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
+
+        boolean fastMode = "fast".equalsIgnoreCase(mode);
+        com.umdelivery.api.dto.RoutePlanDTO plan = routePlannerService.planRoute(id, fastMode);
+
+        if (!plan.isFound()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(plan);
     }
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllDrivers() {
-        if (!currentUserService.isAdmin()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.VIEW_LIST,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER);
 
         Iterable<DriverEntity> drivers = driverRepository.findAll();
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<com.umdelivery.api.dto.DriverDTO> result = new ArrayList<>();
+        int count = 0;
         for (DriverEntity d : drivers) {
             if ("deleted".equals(d.getAccountStatus())) {
                 continue;
             }
-            result.add(driverToMap(d));
+            result.add(toDTO(d));
+            count++;
         }
-        return ResponseEntity.ok(Map.of("drivers", result, "count", result.size()));
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getDriver(@PathVariable("id") UUID id) {
-        // SECURITY CHECK: Admin or Self
-        if (!currentUserService.isAdmin()) {
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
-            if (currentDriver == null || !currentDriver.getId().equals(id)) {
-                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
-            }
-        }
-        return driverRepository.findById(id)
-                .map(d -> ResponseEntity.ok(driverToMap(d)))
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.ok(Map.of("drivers", result, "count", count));
     }
 
     /**
-     * GET /drivers/{id}/orders - Get orders assigned to driver
+     * Search for a driver by rider ID (R-XXXXX format).
      */
+    @GetMapping("/search/rider-id/{riderId}")
+    public ResponseEntity<com.umdelivery.api.dto.DriverDTO> getDriverByRiderId(
+            @PathVariable("riderId") String riderId) {
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.VIEW_LIST,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER);
+
+        return riderSearchService.findByRiderId(riderId)
+                .map(d -> ResponseEntity.ok(toDTO(d)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<com.umdelivery.api.dto.DriverDTO> getDriver(@PathVariable("id") UUID id) {
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.VIEW,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
+        return driverRepository.findById(id)
+                .map(d -> ResponseEntity.ok(toDTO(d)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/{id}/orders")
-    public ResponseEntity<Object> getDriverOrders(@PathVariable("id") UUID id) {
-        // SECURITY CHECK: Admin or Self
-        if (!currentUserService.isAdmin()) {
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
-            if (currentDriver == null || !currentDriver.getId().equals(id)) {
-                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
-            }
-        }
+    public ResponseEntity<List<com.umdelivery.api.dto.OrderDTO>> getDriverOrders(@PathVariable("id") UUID id) {
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.VIEW_ORDERS,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
             return ResponseEntity.notFound().build();
 
         List<com.umdelivery.api.entity.OrderEntity> orders = orderRepository.findByAssignedDriver(driver);
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<com.umdelivery.api.dto.OrderDTO> result = new ArrayList<>();
         for (com.umdelivery.api.entity.OrderEntity order : orders) {
-            result.add(orderToMap(order));
+            result.add(toOrderDTO(order));
         }
         return ResponseEntity.ok(result);
     }
 
-    /**
-     * POST /drivers/{id}/request-update - Driver requests profile update
-     */
     @PostMapping("/{id}/request-update")
     public ResponseEntity<Map<String, Object>> requestUpdate(
             @PathVariable("id") UUID id,
             @RequestBody Map<String, Object> updates) {
 
-        // SECURITY CHECK: Must be self
-        com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
-        if (currentDriver == null || !currentDriver.getId().equals(id)) {
-            return ResponseEntity.status(403)
-                    .body(Map.of("error", "Access denied: You can only request updates for your own profile"));
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.UPDATE,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -109,24 +135,19 @@ public class DriverController {
             String json = objectMapper.writeValueAsString(updates);
             driver.setPendingUpdateJson(json);
             driverRepository.save(driver);
-            return ResponseEntity.ok(Map.of("message", "Update request submitted", "driver", driverToMap(driver)));
+            return ResponseEntity.ok(Map.of("message", "Update request submitted", "driver", toDTO(driver)));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", "Failed to process request"));
         }
     }
 
-    /**
-     * POST /drivers/{id}/resolve-update - Admin approves/rejects update
-     */
     @PostMapping("/{id}/resolve-update")
     public ResponseEntity<Map<String, Object>> resolveUpdate(
             @PathVariable("id") UUID id,
             @RequestBody Map<String, String> body) {
 
-        // SECURITY CHECK: Admin only
-        if (!currentUserService.isAdmin()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.RESOLVE_UPDATE,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -157,22 +178,19 @@ public class DriverController {
 
                 driver.setPendingUpdateJson(null);
                 driverRepository.save(driver);
-                return ResponseEntity.ok(Map.of("message", "Update approved", "driver", driverToMap(driver)));
+                return ResponseEntity.ok(Map.of("message", "Update approved", "driver", toDTO(driver)));
             } catch (Exception e) {
                 return ResponseEntity.internalServerError().body(Map.of("error", "Failed to apply updates"));
             }
         } else if ("reject".equalsIgnoreCase(action)) {
             driver.setPendingUpdateJson(null);
             driverRepository.save(driver);
-            return ResponseEntity.ok(Map.of("message", "Update rejected", "driver", driverToMap(driver)));
+            return ResponseEntity.ok(Map.of("message", "Update rejected", "driver", toDTO(driver)));
         }
 
         return ResponseEntity.badRequest().body(Map.of("error", "Invalid action"));
     }
 
-    /**
-     * POST /drivers/register - New Driver Application
-     */
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> registerDriver(@RequestBody Map<String, String> request) {
         String name = request.get("name");
@@ -209,11 +227,9 @@ public class DriverController {
         driver.setVehiclePhotoUrl(vehiclePhotoUrl);
         driver.setHasCarrierBag(Boolean.parseBoolean(hasCarrierBagStr));
 
-        // Auto-generate Driver Code
         long count = driverRepository.count();
         long nextId = count + 1;
         String code = "DR" + nextId;
-
         while (driverRepository.existsByDriverCode(code)) {
             nextId++;
             code = "DR" + nextId;
@@ -227,15 +243,13 @@ public class DriverController {
 
         return ResponseEntity.ok(Map.of(
                 "message", "Application submitted successfully. Please wait for admin approval.",
-                "driver", driverToMap(saved)));
+                "driver", toDTO(saved)));
     }
 
     @PostMapping("/{id}/approve")
     public ResponseEntity<Map<String, Object>> approveDriver(@PathVariable("id") UUID id) {
-        // SECURITY CHECK: Admin only
-        if (!currentUserService.isAdmin()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.MANAGE,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -244,15 +258,13 @@ public class DriverController {
         driver.setAccountStatus("active");
         driver = driverRepository.save(driver);
 
-        return ResponseEntity.ok(Map.of("message", "Driver approved", "driver", driverToMap(driver)));
+        return ResponseEntity.ok(Map.of("message", "Driver approved", "driver", toDTO(driver)));
     }
 
     @PostMapping("/{id}/reject")
     public ResponseEntity<Map<String, Object>> rejectDriver(@PathVariable("id") UUID id) {
-        // SECURITY CHECK: Admin only
-        if (!currentUserService.isAdmin()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.MANAGE,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -260,15 +272,13 @@ public class DriverController {
 
         driver.setAccountStatus("rejected");
         driver = driverRepository.save(driver);
-        return ResponseEntity.ok(Map.of("message", "Driver rejected", "driver", driverToMap(driver)));
+        return ResponseEntity.ok(Map.of("message", "Driver rejected", "driver", toDTO(driver)));
     }
 
     @PostMapping("/{id}/ban")
     public ResponseEntity<Map<String, Object>> banDriver(@PathVariable("id") UUID id) {
-        // SECURITY CHECK: Admin only
-        if (!currentUserService.isAdmin()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.MANAGE,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -276,15 +286,13 @@ public class DriverController {
 
         driver.setAccountStatus("banned");
         driver = driverRepository.save(driver);
-        return ResponseEntity.ok(Map.of("message", "Driver banned", "driver", driverToMap(driver)));
+        return ResponseEntity.ok(Map.of("message", "Driver banned", "driver", toDTO(driver)));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Object> deleteDriver(@PathVariable("id") UUID id) {
-        // SECURITY CHECK: Admin only
-        if (!currentUserService.isAdmin()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Admin only"));
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.DELETE,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null) {
@@ -299,21 +307,13 @@ public class DriverController {
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * PATCH /{id} - Update generic driver details (status, etc)
-     */
     @PatchMapping("/{id}")
     public ResponseEntity<Map<String, Object>> updateDriver(
             @PathVariable("id") UUID id,
             @RequestBody Map<String, Object> updates) {
 
-        // SECURITY CHECK: Admin or Self
-        if (!currentUserService.isAdmin()) {
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
-            if (currentDriver == null || !currentDriver.getId().equals(id)) {
-                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
-            }
-        }
+        authorizationService.authorize(com.umdelivery.api.security.policy.Action.UPDATE,
+                com.umdelivery.api.security.policy.ResourceType.DRIVER, id);
 
         DriverEntity driver = driverRepository.findById(id).orElse(null);
         if (driver == null)
@@ -327,62 +327,65 @@ public class DriverController {
         }
 
         driver = driverRepository.save(driver);
-        return ResponseEntity.ok(Map.of("message", "Driver updated", "driver", driverToMap(driver)));
+        return ResponseEntity.ok(Map.of("message", "Driver updated", "driver", toDTO(driver)));
     }
 
-    // ==========================================
-    // MAPPERS
-    // ==========================================
+    private com.umdelivery.api.dto.DriverDTO toDTO(DriverEntity entity) {
+        com.umdelivery.api.dto.DriverDTO dto = new com.umdelivery.api.dto.DriverDTO();
+        dto.setId(entity.getId());
+        dto.setDriverCode(entity.getDriverCode());
+        dto.setName(entity.getName());
+        dto.setPlateNumber(entity.getPlateNumber());
+        dto.setVehicleType(entity.getVehicleType());
+        dto.setStatus(entity.getStatus());
+        dto.setMaxCapacity(entity.getMaxCapacity());
+        dto.setVehiclePhoto(entity.getVehiclePhotoUrl());
+        dto.setHasCarrierBag(entity.getHasCarrierBag());
+        dto.setCurrentLoad(entity.getCurrentLoad());
 
-    private Map<String, Object> driverToMap(DriverEntity entity) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("id", entity.getId());
-        map.put("driverCode", entity.getDriverCode());
-        map.put("name", entity.getName());
-        map.put("plateNumber", entity.getPlateNumber());
-        map.put("vehicleType", entity.getVehicleType());
-        map.put("maxCapacity", entity.getMaxCapacity());
-        map.put("vehiclePhoto", entity.getVehiclePhotoUrl());
-        map.put("hasCarrierBag", entity.getHasCarrierBag());
-        map.put("currentLoad", entity.getCurrentLoad());
-        map.put("email", entity.getEmail());
-        map.put("phone", entity.getPhone());
-        map.put("currentLocation", entity.getCurrentLocation() != null
-                ? entity.getCurrentLocation().getCode()
-                : null);
-        map.put("status", entity.getStatus());
-        map.put("accountStatus", entity.getAccountStatus());
-        map.put("createdAt", entity.getCreatedAt());
-
-        if (entity.getPendingUpdateJson() != null) {
-            try {
-                map.put("pendingUpdate", objectMapper.readValue(entity.getPendingUpdateJson(), Map.class));
-            } catch (Exception e) {
-                map.put("pendingUpdate", "Error parsing update");
-            }
+        // Handling lazy loading of Current Location safely
+        // If loaded, map it. If not, ignore or rely on OSIV if acceptable.
+        // Checking "entity.getCurrentLocation() != null" triggers load if proxy.
+        if (entity.getCurrentLocation() != null) {
+            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
+            loc.setId(entity.getCurrentLocation().getId());
+            loc.setCode(entity.getCurrentLocation().getCode());
+            loc.setName(entity.getCurrentLocation().getName());
+            loc.setLatitude(entity.getCurrentLocation().getLatitude());
+            loc.setLongitude(entity.getCurrentLocation().getLongitude());
+            dto.setCurrentLocation(loc);
         }
 
-        return map;
+        dto.setEmail(entity.getEmail());
+        dto.setPhone(entity.getPhone());
+        return dto;
     }
 
-    private Map<String, Object> orderToMap(com.umdelivery.api.entity.OrderEntity entity) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("id", entity.getId());
-        map.put("orderCode", entity.getOrderCode());
-        map.put("studentName", entity.getStudentName());
-        map.put("pickupLocation", entity.getPickupLocation() != null
-                ? entity.getPickupLocation().getCode()
-                : null);
-        map.put("deliveryLocation", entity.getDeliveryLocation() != null
-                ? entity.getDeliveryLocation().getCode()
-                : null);
-        map.put("priority", entity.getPriority());
-        map.put("description", entity.getDescription());
-        map.put("requiresCare", entity.getRequiresCare());
-        map.put("status", entity.getStatus());
-        map.put("orderTime", entity.getOrderTime());
-        map.put("createdAt", entity.getCreatedAt());
-        map.put("updatedAt", entity.getUpdatedAt());
-        return map;
+    private com.umdelivery.api.dto.OrderDTO toOrderDTO(com.umdelivery.api.entity.OrderEntity entity) {
+        // Limited mapping for driver orders view
+        com.umdelivery.api.dto.OrderDTO dto = new com.umdelivery.api.dto.OrderDTO();
+        dto.setId(entity.getId());
+        dto.setOrderCode(entity.getOrderCode());
+        dto.setStudentName(entity.getStudentName());
+        dto.setPriority(entity.getPriority());
+        dto.setDescription(entity.getDescription());
+        dto.setStatus(entity.getStatus());
+        dto.setOrderTime(entity.getOrderTime());
+
+        if (entity.getPickupLocation() != null) {
+            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
+            loc.setId(entity.getPickupLocation().getId());
+            loc.setName(entity.getPickupLocation().getName());
+            loc.setCode(entity.getPickupLocation().getCode());
+            dto.setPickupLocation(loc);
+        }
+        if (entity.getDeliveryLocation() != null) {
+            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
+            loc.setId(entity.getDeliveryLocation().getId());
+            loc.setName(entity.getDeliveryLocation().getName());
+            loc.setCode(entity.getDeliveryLocation().getCode());
+            dto.setDeliveryLocation(loc);
+        }
+        return dto;
     }
 }

@@ -153,7 +153,10 @@ public class PersistenceService {
     private java.util.Map<String, Object> convertMyMapToJavaMap(
             com.umdelivery.core.ds.MyHashMap<String, Object> myMap) {
         java.util.Map<String, Object> javaMap = new java.util.HashMap<>();
-        for (com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e : myMap.entrySet()) {
+        com.umdelivery.core.ds.MyIterator<com.umdelivery.core.ds.MyHashMap.Entry<String, Object>> it = myMap.entries()
+                .iterator();
+        while (it.hasNext()) {
+            com.umdelivery.core.ds.MyHashMap.Entry<String, Object> e = it.next();
             javaMap.put(e.getKey(), e.getValue());
         }
         return javaMap;
@@ -202,7 +205,7 @@ public class PersistenceService {
     public OrderStore buildOrderStoreFromDb() {
         OrderStore store = new OrderStore();
 
-        for (OrderEntity entity : orderRepository.findAllWithRelations()) {
+        for (OrderEntity entity : orderRepository.findAllWithRelationsAdminOnly()) {
             DeliveryOrder order = entityToOrder(entity);
             store.addOrder(order);
         }
@@ -328,8 +331,9 @@ public class PersistenceService {
         try {
             // Convert path to standard list ONLY for JSON serialization
             List<String> pathList = new ArrayList<>();
-            for (String s : pathResult.getPath()) {
-                pathList.add(s);
+            com.umdelivery.core.ds.MyIterator<String> pathIt = pathResult.getPath().iterator();
+            while (pathIt.hasNext()) {
+                pathList.add(pathIt.next());
             }
             event.setPathJson(objectMapper.writeValueAsString(pathList));
         } catch (JsonProcessingException e) {
@@ -363,8 +367,9 @@ public class PersistenceService {
 
         List<String> path = new ArrayList<>();
         if (result.getPath() != null) {
-            for (String s : result.getPath()) {
-                path.add(s);
+            com.umdelivery.core.ds.MyIterator<String> pathIt = result.getPath().iterator();
+            while (pathIt.hasNext()) {
+                path.add(pathIt.next());
             }
         }
         return path;

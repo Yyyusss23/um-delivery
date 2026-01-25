@@ -32,7 +32,9 @@ public class DebugController {
         // Check neighbors of From
         MyLinkedList<com.umdelivery.core.model.Edge> neighbors = graph.getNeighbors(from);
         sb.append("Neighbors of ").append(from).append(": ");
-        for (com.umdelivery.core.model.Edge e : neighbors) {
+        com.umdelivery.core.ds.MyIterator<com.umdelivery.core.model.Edge> it = neighbors.iterator();
+        while (it.hasNext()) {
+            com.umdelivery.core.model.Edge e = it.next();
             sb.append(e.getDestination()).append(" (").append(e.getDistance()).append("), ");
         }
         sb.append("\n");
@@ -44,8 +46,9 @@ public class DebugController {
         sb.append("Distance: ").append(result.getTotalDistance()).append("\n");
         sb.append("Path: ");
         if (result.getPath() != null) {
-            for (String s : result.getPath()) {
-                sb.append(s).append(" -> ");
+            com.umdelivery.core.ds.MyIterator<String> pathIt = result.getPath().iterator();
+            while (pathIt.hasNext()) {
+                sb.append(pathIt.next()).append(" -> ");
             }
         }
 
@@ -56,9 +59,14 @@ public class DebugController {
     public String dumpGraph() {
         CampusGraph graph = persistenceService.buildGraphFromDb();
         StringBuilder sb = new StringBuilder();
-        for (String loc : graph.getAllLocations()) {
+        com.umdelivery.core.ds.MyIterator<String> locIt = graph.getAllLocations().iterator();
+        while (locIt.hasNext()) {
+            String loc = locIt.next();
             sb.append(loc).append(" -> ");
-            for (com.umdelivery.core.model.Edge e : graph.getNeighbors(loc)) {
+            com.umdelivery.core.ds.MyIterator<com.umdelivery.core.model.Edge> edgeIt = graph.getNeighbors(loc)
+                    .iterator();
+            while (edgeIt.hasNext()) {
+                com.umdelivery.core.model.Edge e = edgeIt.next();
                 sb.append(e.getDestination()).append(", ");
             }
             sb.append("\n");

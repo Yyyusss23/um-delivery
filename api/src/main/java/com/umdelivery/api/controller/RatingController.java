@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+import com.umdelivery.api.security.policy.AuthorizationService;
+import com.umdelivery.api.security.policy.Action;
+import com.umdelivery.api.security.policy.ResourceType;
+
 /**
  * REST controller for order ratings.
  * Extracted from OrderController for better separation of concerns.
@@ -26,13 +30,16 @@ public class RatingController {
     private final OrderRepository orderRepository;
     private final RatingRepository ratingRepository;
     private final CurrentUserService currentUserService;
+    private final AuthorizationService authorizationService;
 
     public RatingController(OrderRepository orderRepository,
             RatingRepository ratingRepository,
-            CurrentUserService currentUserService) {
+            CurrentUserService currentUserService,
+            AuthorizationService authorizationService) {
         this.orderRepository = orderRepository;
         this.ratingRepository = ratingRepository;
         this.currentUserService = currentUserService;
+        this.authorizationService = authorizationService;
     }
 
     /**
@@ -67,40 +74,8 @@ public class RatingController {
         }
         OrderEntity order = orderOpt.get();
 
-        // Must be delivered to rate
-        if (!"delivered".equalsIgnoreCase(order.getStatus())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Order must be delivered before rating"));
-        }
-
-        // ============================================
-        // SECURITY: Verify caller is authorized to rate
-        // ============================================
-        if ("sender".equals(raterType)) {
-            // Sender must be the order's sender
-            Optional<UserEntity> currentUserOpt = currentUserService.getCurrentUser();
-            if (currentUserOpt.isEmpty()) {
-                return ResponseEntity.status(403).body(Map.of("error", "Not authenticated"));
-            }
-            UserEntity currentUser = currentUserOpt.get();
-
-            if (order.getSender() == null || !order.getSender().getId().equals(currentUser.getId())) {
-                return ResponseEntity.status(403).body(Map.of(
-                        "error", "Access denied: You are not the sender of this order"));
-            }
-        } else if ("driver".equals(raterType)) {
-            // Driver must be the assigned driver
-            Optional<DriverEntity> currentDriverOpt = currentUserService.getCurrentDriver();
-            if (currentDriverOpt.isEmpty()) {
-                return ResponseEntity.status(403).body(Map.of("error", "Not authenticated as driver"));
-            }
-            DriverEntity currentDriver = currentDriverOpt.get();
-
-            if (order.getAssignedDriver() == null ||
-                    !order.getAssignedDriver().getId().equals(currentDriver.getId())) {
-                return ResponseEntity.status(403).body(Map.of(
-                        "error", "Access denied: You are not the assigned driver for this order"));
-            }
-        }
+        // SECURITY CHECK: Delegated to Policy (including Status check)
+        authorizationService.authorize(Action.RATE, order);
 
         // Check if already rated
         if (ratingRepository.existsByOrderAndRaterType(order, raterType)) {
@@ -143,32 +118,8 @@ public class RatingController {
         // ============================================
         // SECURITY: Verify caller can view this order
         // ============================================
-        if (!currentUserService.isAdmin()) {
-            boolean authorized = false;
-
-            // Check if sender
-            Optional<UserEntity> currentUserOpt = currentUserService.getCurrentUser();
-            if (currentUserOpt.isPresent() && order.getSender() != null) {
-                if (order.getSender().getId().equals(currentUserOpt.get().getId())) {
-                    authorized = true;
-                }
-            }
-
-            // Check if assigned driver
-            if (!authorized) {
-                Optional<DriverEntity> currentDriverOpt = currentUserService.getCurrentDriver();
-                if (currentDriverOpt.isPresent() && order.getAssignedDriver() != null) {
-                    if (order.getAssignedDriver().getId().equals(currentDriverOpt.get().getId())) {
-                        authorized = true;
-                    }
-                }
-            }
-
-            if (!authorized) {
-                return ResponseEntity.status(403).body(Map.of(
-                        "error", "Access denied: You are not authorized to view ratings for this order"));
-            }
-        }
+        // SECURITY CHECK: Delegated to Policy
+        authorizationService.authorize(Action.VIEW_RATINGS, order);
 
         List<RatingEntity> ratings = ratingRepository.findByOrderId(id);
 

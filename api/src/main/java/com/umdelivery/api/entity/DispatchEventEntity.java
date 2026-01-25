@@ -29,7 +29,7 @@ public class DispatchEventEntity {
     @Column(name = "event_type", nullable = false)
     private String eventType;
 
-    @Column(name = "path_json", columnDefinition = "jsonb")
+    @Column(name = "path_json")
     @JdbcTypeCode(SqlTypes.JSON)
     private String pathJson;
 

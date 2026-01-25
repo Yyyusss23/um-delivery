@@ -2,16 +2,14 @@ package com.umdelivery.api.entity;
 
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
-import java.util.Collection;
 import java.util.UUID;
-import org.springframework.security.core.userdetails.UserDetails;
 
 /**
  * JPA entity for drivers (formerly riders).
  */
 @Entity
 @Table(name = "drivers")
-public class DriverEntity implements UserDetails {
+public class DriverEntity { // Removed implements UserDetails
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -21,11 +19,11 @@ public class DriverEntity implements UserDetails {
     private String driverCode;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
     private UserEntity user;
 
-    @Column(nullable = false)
-    private String name;
+    // Delegated to UserEntity
+    // private String name;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "current_location_id")
@@ -52,12 +50,6 @@ public class DriverEntity implements UserDetails {
     @Column(name = "vehicle_papers", columnDefinition = "TEXT")
     private String vehiclePapers;
 
-    @Column(name = "email")
-    private String email;
-
-    @Column(name = "phone")
-    private String phone;
-
     @Column(name = "vehicle_photo_url", columnDefinition = "TEXT")
     private String vehiclePhotoUrl;
 
@@ -67,11 +59,19 @@ public class DriverEntity implements UserDetails {
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
 
-    @Column(name = "password")
-    private String password;
+    @Version
+    private Long version;
+
+    // Legacy fields removed from entity (handled by DB migration)
+    // private String email;
+    // private String phone;
+    // private String password;
 
     @Column(name = "pending_update_json", columnDefinition = "TEXT")
     private String pendingUpdateJson;
+
+    @Column(name = "rider_id", unique = true, nullable = false, length = 10)
+    private String riderId;
 
     @PrePersist
     protected void onCreate() {
@@ -96,11 +96,14 @@ public class DriverEntity implements UserDetails {
     }
 
     public String getName() {
-        return name;
+        return user != null ? user.getFullName() : null;
     }
 
     public void setName(String name) {
-        this.name = name;
+        // No-op or throw exception? Ideally no-op for backward compat if anyone calls
+        // it
+        // ignoring update.
+        // Or strictly: if user exists, update user? For now, read-only via driver.
     }
 
     public LocationEntity getCurrentLocation() {
@@ -168,19 +171,19 @@ public class DriverEntity implements UserDetails {
     }
 
     public String getEmail() {
-        return email;
+        return user != null ? user.getEmail() : null;
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        // No-op
     }
 
     public String getPhone() {
-        return phone;
+        return user != null ? user.getPhone() : null;
     }
 
     public void setPhone(String phone) {
-        this.phone = phone;
+        // No-op
     }
 
     public OffsetDateTime getCreatedAt() {
@@ -208,11 +211,11 @@ public class DriverEntity implements UserDetails {
     }
 
     public String getPassword() {
-        return password;
+        return user != null ? user.getPasswordHash() : null;
     }
 
     public void setPassword(String password) {
-        this.password = password;
+        // No-op: Password change should go through UserService
     }
 
     public UserEntity getUser() {
@@ -231,40 +234,16 @@ public class DriverEntity implements UserDetails {
         this.pendingUpdateJson = pendingUpdateJson;
     }
 
-    // UserDetails Implementation
-    @Transient // Not a DB column
-    public Collection<? extends org.springframework.security.core.GrantedAuthority> getAuthorities() {
-        return java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_DRIVER"));
+    public String getRiderId() {
+        return riderId;
     }
 
-    @Transient
-    public String getUsername() {
-        return email;
+    public void setRiderId(String riderId) {
+        this.riderId = riderId;
     }
 
-    @Transient
-    public boolean isAccountNonExpired() {
-        return true;
-    }
-
-    @Transient
-    public boolean isAccountNonLocked() {
-        return !"banned".equals(accountStatus);
-    }
-
-    @Transient
-    public boolean isCredentialsNonExpired() {
-        return true;
-    }
-
-    @Transient
-    public boolean isEnabled() {
-        // Only allow login if active or pending (pending might need to check status
-        // page, but usually allowed to login to see status)
-        // Let's rely on Controller logic for pending checks if needed. For Auth, basic
-        // validity is fine.
-        return !"banned".equals(accountStatus) && !"rejected".equals(accountStatus);
-    }
+    // UserDetails Implementation REMOVED
+    // DriverEntity is no longer a Principal. UserEntity is the Principal.
 
     @Override
     public boolean equals(Object o) {

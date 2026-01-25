@@ -2,7 +2,6 @@ package com.umdelivery.api.controller;
 
 import com.umdelivery.api.service.OsmLocationService;
 import com.umdelivery.api.service.OsmLocationService.SyncResult;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,9 +19,6 @@ public class AdminOsmController {
 
     private final OsmLocationService osmLocationService;
 
-    @Value("${application.admin.sync-secret:admin-sync-secret}")
-    private String adminSyncSecret;
-
     public AdminOsmController(OsmLocationService osmLocationService) {
         this.osmLocationService = osmLocationService;
     }
@@ -31,18 +27,13 @@ public class AdminOsmController {
      * Trigger OSM location sync from Overpass API.
      * Requires X-Admin-Secret header for protection.
      */
+    /**
+     * Trigger OSM location sync from Overpass API.
+     * Protected by Role-Based Access Control (ROLE_ADMIN).
+     */
     @PostMapping("/sync")
     public ResponseEntity<Map<String, Object>> syncLocations(
-            @RequestHeader(value = "X-Admin-Secret", required = false) String secret,
             @RequestParam(defaultValue = "false") boolean reset) {
-
-        // Simple secret-based protection
-        if (secret == null || !secret.equals(adminSyncSecret)) {
-            Map<String, Object> errorResult = new HashMap<>();
-            errorResult.put("success", false);
-            errorResult.put("error", "Unauthorized: Invalid or missing X-Admin-Secret header");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResult);
-        }
 
         SyncResult result = osmLocationService.syncFromOverpass(reset);
 

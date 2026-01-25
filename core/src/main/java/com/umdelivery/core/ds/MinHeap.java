@@ -111,4 +111,16 @@ public class MinHeap<T extends Comparable<T>> {
     public boolean isEmpty() {
         return size == 0;
     }
+
+    // Peek at minimum element without removing
+    public T peek() {
+        if (size <= 0) {
+            return null;
+        }
+        return heap[0];
+    }
+
+    public int size() {
+        return size;
+    }
 }

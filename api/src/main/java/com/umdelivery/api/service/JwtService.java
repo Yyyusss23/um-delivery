@@ -24,7 +24,7 @@ public class JwtService {
     @Value("${application.security.jwt.expiration}")
     private long jwtExpiration;
 
-    public String extractUsername(String token) {
+    public String extractUserId(String token) {
         return extractClaim(token, Claims::getSubject);
     }
 
@@ -45,10 +45,19 @@ public class JwtService {
             Map<String, Object> extraClaims,
             UserDetails userDetails,
             long expiration) {
+
+        String subject;
+        if (userDetails instanceof com.umdelivery.api.entity.UserEntity user) {
+            subject = user.getId().toString();
+        } else {
+            // Fallback for safety (though system should always use UserEntity now)
+            subject = userDetails.getUsername();
+        }
+
         return Jwts
                 .builder()
                 .setClaims(extraClaims)
-                .setSubject(userDetails.getUsername())
+                .setSubject(subject)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getSignInKey(), SignatureAlgorithm.HS256)
@@ -56,8 +65,12 @@ public class JwtService {
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
+        final String userId = extractUserId(token);
+        // Valid if token subject (ID) matches user ID
+        if (userDetails instanceof com.umdelivery.api.entity.UserEntity user) {
+            return (userId.equals(user.getId().toString())) && !isTokenExpired(token);
+        }
+        return (userId.equals(userDetails.getUsername())) && !isTokenExpired(token);
     }
 
     private boolean isTokenExpired(String token) {

@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
+import com.umdelivery.core.ds.MyIterator;
 
 /**
  * REST controller for location and route management.
@@ -63,8 +64,9 @@ public class LocationController {
 
         // Convert to standard list for response
         List<Map<String, Object>> responseList = new ArrayList<>();
-        for (Map<String, Object> map : locationList) {
-            responseList.add(map);
+        MyIterator<Map<String, Object>> it = locationList.iterator();
+        while (it.hasNext()) {
+            responseList.add(it.next());
         }
 
         Map<String, Object> response = new HashMap<>();
@@ -118,21 +120,27 @@ public class LocationController {
         MyHashMap<String, MyLinkedList<Map<String, Object>>> adjacencyList = new MyHashMap<>();
 
         MyLinkedList<String> locations = graph.getAllLocations();
-        for (String location : locations) {
+        MyIterator<String> locIt = locations.iterator();
+        while (locIt.hasNext()) {
+            String location = locIt.next();
             MyLinkedList<Map<String, Object>> edges = new MyLinkedList<>();
-            for (Edge edge : graph.getNeighbors(location)) {
-                MyHashMap<String, Object> edgeMap = new MyHashMap<>();
-                edgeMap.put("destination", edge.getDestination());
-                edgeMap.put("distance", edge.getDistance());
 
-                // Convert edgeMap to standard Map for the list
-                // (Since we are nesting, let's keep it simple:
-                // we produce standard maps at the leaf level for easier final conversion)
-                Map<String, Object> stdEdgeMap = new HashMap<>();
-                stdEdgeMap.put("destination", edge.getDestination());
-                stdEdgeMap.put("distance", edge.getDistance());
+            MyLinkedList<Edge> neighbors = graph.getNeighbors(location);
+            if (neighbors != null) {
+                MyIterator<Edge> edgeIt = neighbors.iterator();
+                while (edgeIt.hasNext()) {
+                    Edge edge = edgeIt.next();
+                    MyHashMap<String, Object> edgeMap = new MyHashMap<>();
+                    edgeMap.put("destination", edge.getDestination());
+                    edgeMap.put("distance", edge.getDistance());
 
-                edges.addLast(stdEdgeMap);
+                    // Convert edgeMap to standard Map for the list
+                    Map<String, Object> stdEdgeMap = new HashMap<>();
+                    stdEdgeMap.put("destination", edge.getDestination());
+                    stdEdgeMap.put("distance", edge.getDistance());
+
+                    edges.addLast(stdEdgeMap);
+                }
             }
             adjacencyList.put(location, edges);
         }
@@ -142,14 +150,18 @@ public class LocationController {
 
         // Iterate keys of MyHashMap
         // We know MyHashMap has keySet() or entrySet() from core refactor
-        for (MyHashMap.Entry<String, MyLinkedList<Map<String, Object>>> entry : adjacencyList.entrySet()) {
+        MyIterator<MyHashMap.Entry<String, MyLinkedList<Map<String, Object>>>> entryIt = adjacencyList.entries()
+                .iterator();
+        while (entryIt.hasNext()) {
+            MyHashMap.Entry<String, MyLinkedList<Map<String, Object>>> entry = entryIt.next();
             String loc = entry.getKey();
             MyLinkedList<Map<String, Object>> edgeList = entry.getValue();
 
             // Convert MyLinkedList to ArrayList
             List<Map<String, Object>> stdEdgeList = new ArrayList<>();
-            for (Map<String, Object> m : edgeList) {
-                stdEdgeList.add(m);
+            MyIterator<Map<String, Object>> edgeListIt = edgeList.iterator();
+            while (edgeListIt.hasNext()) {
+                stdEdgeList.add(edgeListIt.next());
             }
             finalAdjacencyList.put(loc, stdEdgeList);
         }

@@ -2,6 +2,7 @@ package com.umdelivery.core.store;
 
 import com.umdelivery.core.ds.MinHeap;
 import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyIterator;
 import com.umdelivery.core.ds.MyLinkedList;
 import com.umdelivery.core.model.DeliveryOrder;
 import com.umdelivery.core.model.OrderStatus;
@@ -115,7 +116,9 @@ public class OrderStore {
 
     public MyLinkedList<DeliveryOrder> getOrdersByStatus(OrderStatus status) {
         MyLinkedList<DeliveryOrder> result = new MyLinkedList<>();
-        for (DeliveryOrder order : allOrders) {
+        MyIterator<DeliveryOrder> iter = allOrders.iterator();
+        while (iter.hasNext()) {
+            DeliveryOrder order = iter.next();
             if (order.getStatus() == status) {
                 result.addLast(order);
             }
@@ -126,7 +129,9 @@ public class OrderStore {
     public MyLinkedList<DeliveryOrder> searchByStudentName(String name) {
         MyLinkedList<DeliveryOrder> result = new MyLinkedList<>();
         String searchLower = name.toLowerCase();
-        for (DeliveryOrder order : allOrders) {
+        MyIterator<DeliveryOrder> iter = allOrders.iterator();
+        while (iter.hasNext()) {
+            DeliveryOrder order = iter.next();
             if (order.getStudentName().toLowerCase().contains(searchLower)) {
                 result.addLast(order);
             }

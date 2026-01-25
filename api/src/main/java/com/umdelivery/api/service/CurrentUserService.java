@@ -35,8 +35,15 @@ public class CurrentUserService {
         if (auth == null || !auth.isAuthenticated()) {
             return Optional.empty();
         }
-        String email = auth.getName();
-        return userRepository.findByEmail(email);
+
+        Object principal = auth.getPrincipal();
+        if (principal instanceof UserEntity) {
+            return Optional.of((UserEntity) principal);
+        }
+
+        // Fallback for non-standard auth (e.g. tests using strings?)
+        // Ideally shouldn't happen with our JwtFilter
+        return userRepository.findByEmail(auth.getName());
     }
 
     /**
@@ -44,12 +51,8 @@ public class CurrentUserService {
      * Returns empty if user is anonymous or is a standard User.
      */
     public Optional<DriverEntity> getCurrentDriver() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
-            return Optional.empty();
-        }
-        String email = auth.getName();
-        return driverRepository.findByEmail(email);
+        return getCurrentUser() // Resolves UserEntity from context (loaded by ID)
+                .flatMap(user -> driverRepository.findByUser_Id(user.getId()));
     }
 
     /**

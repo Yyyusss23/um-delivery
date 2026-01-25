@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
+import com.umdelivery.core.ds.MyIterator;
 
 /**
  * REST controller for route management.
@@ -41,8 +42,9 @@ public class RouteController {
 
         // Convert to standard list for response
         List<Map<String, Object>> responseList = new ArrayList<>();
-        for (Map<String, Object> map : routeListWrapper) {
-            responseList.add(map);
+        MyIterator<Map<String, Object>> it = routeListWrapper.iterator();
+        while (it.hasNext()) {
+            responseList.add(it.next());
         }
 
         Map<String, Object> response = new HashMap<>();

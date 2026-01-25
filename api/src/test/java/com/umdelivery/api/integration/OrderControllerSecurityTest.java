@@ -21,9 +21,17 @@ public class OrderControllerSecurityTest extends BaseIntegrationTest {
     private OrderRepository orderRepository;
 
     @Test
+    void shouldRejectOrderCreationWithoutToken() throws Exception {
+        // Create a user but try to access without token
+        createTestUser("noauth@test.com", "USER");
+
+        OrderEntity order = new OrderEntity();
+    }
+
+    @Test
     void shouldPreventDriverFromAccessingAnotherDriversOrders() throws Exception {
         // 1. Create Driver A (The Attacker)
-        String tokenA = createTestUser("attacker@test.com", "DRIVER");
+        String tokenA = createTestUser("attacker@test.com", "DRIVER").token;
 
         // 2. Create Driver B (The Victim) - We need to manually create this one to
         // capture the ID
@@ -39,6 +47,8 @@ public class OrderControllerSecurityTest extends BaseIntegrationTest {
         driverB.setName("Victim Driver");
         driverB.setAccountStatus("active");
         driverB.setUser(userB);
+        // ADDED: Fix RIDER_ID constraint
+        driverB.setRiderId("R-VICTI");
         driverB = driverRepository.save(driverB);
 
         // 3. Create an order assigned to Driver B

@@ -1,10 +1,9 @@
 package com.umdelivery.core.graph;
 
 import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyIterator;
 import com.umdelivery.core.ds.MyLinkedList;
 import com.umdelivery.core.model.Edge;
-
-import java.util.StringJoiner;
 
 /**
  * Campus graph representation using adjacency list.
@@ -78,7 +77,7 @@ public class CampusGraph {
      * Time: O(n) - traversing buckets
      */
     public MyLinkedList<String> getAllLocations() {
-        return adjacencyList.keySet();
+        return adjacencyList.keys();
     }
 
     /**
@@ -99,7 +98,9 @@ public class CampusGraph {
         }
 
         // Iterate through custom hash map entries
-        for (MyHashMap.Entry<String, MyLinkedList<Edge>> entry : adjacencyList.entrySet()) {
+        MyIterator<MyHashMap.Entry<String, MyLinkedList<Edge>>> entryIter = adjacencyList.entries().iterator();
+        while (entryIter.hasNext()) {
+            MyHashMap.Entry<String, MyLinkedList<Edge>> entry = entryIter.next();
             String location = entry.getKey();
             MyLinkedList<Edge> edges = entry.getValue();
 
@@ -107,11 +108,16 @@ public class CampusGraph {
             if (edges == null || edges.isEmpty()) {
                 System.out.println("(no routes)");
             } else {
-                StringJoiner joiner = new StringJoiner(", ");
-                for (Edge edge : edges) {
-                    joiner.add(edge.toString());
+                StringBuilder sb = new StringBuilder();
+                MyIterator<Edge> edgeIter = edges.iterator();
+                boolean first = true;
+                while (edgeIter.hasNext()) {
+                    if (!first)
+                        sb.append(", ");
+                    sb.append(edgeIter.next().toString());
+                    first = false;
                 }
-                System.out.println(joiner.toString());
+                System.out.println(sb.toString());
             }
         }
         System.out.println();

@@ -2,6 +2,7 @@ package com.umdelivery.core.graph;
 
 import com.umdelivery.core.ds.MinHeap;
 import com.umdelivery.core.ds.MyHashMap;
+import com.umdelivery.core.ds.MyIterator;
 import com.umdelivery.core.ds.MyLinkedList;
 import com.umdelivery.core.model.Edge;
 
@@ -10,7 +11,7 @@ import com.umdelivery.core.model.Edge;
  * 
  * REWRITTEN to use ONLY custom data structures (MinHeap, MyHashMap,
  * MyLinkedList).
- * No java.util libraries used for core logic.
+ * No standard library collections used for core logic.
  * 
  * Time Complexity: O(E log V) using Min Heap + Adjacency List
  */
@@ -92,7 +93,9 @@ public class DijkstraShortestPath {
 
             // Step 3: Relax edges
             MyLinkedList<Edge> neighbors = graph.getNeighbors(u);
-            for (Edge edge : neighbors) {
+            MyIterator<Edge> edgeIter = neighbors.iterator();
+            while (edgeIter.hasNext()) {
+                Edge edge = edgeIter.next();
                 String v = edge.getDestination();
                 int weight = edge.getDistance();
 
@@ -184,14 +187,17 @@ public class DijkstraShortestPath {
             // Add segment to full path
             if (fullPath.isEmpty()) {
                 // First segment: add all
-                for (String loc : segmentPath) {
-                    fullPath.addLast(loc);
+                MyIterator<String> pathIter = segmentPath.iterator();
+                while (pathIter.hasNext()) {
+                    fullPath.addLast(pathIter.next());
                 }
             } else {
                 // Subsequent segments: skip first element (duplicate of previous segment's end)
                 // segmentPath: [B, ..., C]
                 boolean first = true;
-                for (String loc : segmentPath) {
+                MyIterator<String> pathIter = segmentPath.iterator();
+                while (pathIter.hasNext()) {
+                    String loc = pathIter.next();
                     if (first) {
                         first = false;
                         continue;

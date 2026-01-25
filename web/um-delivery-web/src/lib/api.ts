@@ -161,11 +161,10 @@ class ApiClient {
 
                 // Check specifically for 403 to help debugging
                 if (response.status === 403) {
-                    console.error('[API] Access Denied (403). Token:', activeToken);
-                    if (typeof window !== 'undefined') {
-                        localStorage.removeItem('um_delivery_token');
-                        localStorage.removeItem('um_delivery_user');
-                    }
+                    console.error('[API] Access Denied (403). Token Valid but Forbidden.', activeToken);
+                    // CRITICAL FIX: Do NOT clear token on 403. 
+                    // 403 means authenticated but not authorized.
+                    // Clearing it causes logout loops.
                 }
 
                 if (response.status === 409) {

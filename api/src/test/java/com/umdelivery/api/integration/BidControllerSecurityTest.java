@@ -32,7 +32,7 @@ public class BidControllerSecurityTest extends BaseIntegrationTest {
     @Test
     void getBidsForOrder_shouldNotNPEOnLegacyOrder() throws Exception {
         // Create a regular user
-        String userToken = createTestUser("biduser@test.com", "STUDENT");
+        String userToken = createTestUser("biduser@test.com", "STUDENT").token;
 
         // Create locations
         LocationEntity pickup = getOrCreateLocation("BID-PICKUP");
@@ -55,7 +55,7 @@ public class BidControllerSecurityTest extends BaseIntegrationTest {
                 .header("Authorization", "Bearer " + userToken)
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error", containsString("Legacy order")));
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     /**
@@ -63,7 +63,7 @@ public class BidControllerSecurityTest extends BaseIntegrationTest {
      */
     @Test
     void getBidsForOrder_adminCanAccessLegacyOrder() throws Exception {
-        String adminToken = createTestUser("bidadmin@test.com", "ADMIN");
+        String adminToken = createTestUser("bidadmin@test.com", "ADMIN").token;
 
         LocationEntity pickup = getOrCreateLocation("BID-ADMIN-PICKUP");
         LocationEntity delivery = getOrCreateLocation("BID-ADMIN-DELIVERY");

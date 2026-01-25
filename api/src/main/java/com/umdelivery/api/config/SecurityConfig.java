@@ -13,6 +13,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 @Configuration
 @EnableWebSecurity
@@ -20,15 +22,27 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
+    private final String jwtSecretKey;
+    private final String activeProfile;
+    private final String frontendOrigins;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter, AuthenticationProvider authenticationProvider) {
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthFilter,
+            AuthenticationProvider authenticationProvider,
+            @org.springframework.beans.factory.annotation.Value("${application.security.jwt.secret-key}") String jwtSecretKey,
+            @org.springframework.beans.factory.annotation.Value("${spring.profiles.active:default}") String activeProfile,
+            @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins:}") String frontendOrigins) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.authenticationProvider = authenticationProvider;
+        this.jwtSecretKey = jwtSecretKey;
+        this.activeProfile = activeProfile;
+        this.frontendOrigins = frontendOrigins;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
@@ -45,8 +59,8 @@ public class SecurityConfig {
                         // Map and routing endpoints (public for frontend)
                         .requestMatchers("/locations/**").permitAll()
                         .requestMatchers("/route/**").permitAll()
-                        // Admin OSM sync (protected by X-Admin-Secret header, not JWT)
-                        .requestMatchers("/admin/osm/**").permitAll()
+                        // Admin OSM sync (Protected by RBAC)
+                        .requestMatchers("/admin/osm/**").hasRole("ADMIN")
                         // Swagger/OpenAPI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         // All other requests -> Authenticated
@@ -67,9 +81,6 @@ public class SecurityConfig {
     public org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer webSecurityCustomizer() {
         return (web) -> web.ignoring().requestMatchers("/health", "/error");
     }
-
-    @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins}")
-    private String frontendOrigins;
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
@@ -93,4 +104,5 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
+
 }

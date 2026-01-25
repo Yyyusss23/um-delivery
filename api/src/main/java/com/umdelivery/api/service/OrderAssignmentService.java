@@ -9,10 +9,8 @@ import com.umdelivery.api.repository.DispatchEventRepository;
 import com.umdelivery.api.repository.DriverRepository;
 import com.umdelivery.api.repository.LocationRepository;
 import com.umdelivery.api.repository.OrderRepository;
-import com.umdelivery.core.graph.CampusGraph;
-import com.umdelivery.core.graph.DijkstraShortestPath;
 import com.umdelivery.core.graph.PathResult;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import com.umdelivery.api.service.GraphRoutingService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,24 +25,26 @@ import java.util.UUID;
 @Service
 public class OrderAssignmentService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(OrderAssignmentService.class);
+
     private final OrderRepository orderRepository;
     private final DriverRepository driverRepository;
     private final DispatchEventRepository dispatchEventRepository;
     private final LocationRepository locationRepository;
-    private final PersistenceService persistenceService; // For graph reuse
+    private final GraphRoutingService graphRoutingService;
     private final ObjectMapper objectMapper;
 
     public OrderAssignmentService(OrderRepository orderRepository,
             DriverRepository driverRepository,
             DispatchEventRepository dispatchEventRepository,
             LocationRepository locationRepository,
-            PersistenceService persistenceService,
+            GraphRoutingService graphRoutingService,
             ObjectMapper objectMapper) {
         this.orderRepository = orderRepository;
         this.driverRepository = driverRepository;
         this.dispatchEventRepository = dispatchEventRepository;
         this.locationRepository = locationRepository;
-        this.persistenceService = persistenceService;
+        this.graphRoutingService = graphRoutingService;
         this.objectMapper = objectMapper;
     }
 
@@ -65,6 +65,12 @@ public class OrderAssignmentService {
             throw new IllegalStateException("Order is already assigned");
         }
 
+        // Null Safety for locations
+        if (order.getPickupLocation() == null || order.getPickupLocation().getCode() == null ||
+                order.getDeliveryLocation() == null || order.getDeliveryLocation().getCode() == null) {
+            throw new IllegalStateException("Order locations are missing or invalid");
+        }
+
         DriverEntity driver = driverRepository.findById(driverId)
                 .orElseThrow(() -> new IllegalArgumentException("Driver not found"));
 
@@ -72,12 +78,25 @@ public class OrderAssignmentService {
             throw new IllegalStateException("Driver account is not active");
         }
 
-        // 2. Perform Logic (Route Calc)
-        // Reuse PersistenceService graph helper to ensure consistent topology
-        CampusGraph graph = persistenceService.buildGraphFromDb();
-        DijkstraShortestPath dijkstra = new DijkstraShortestPath();
+        // Gate 1: Max 3 active orders
+        int activeOrders = orderRepository.countActiveByDriverId(driverId);
+        if (activeOrders >= 3) {
+            throw new com.umdelivery.api.exception.DispatchBlockedException(
+                    "Driver has reached maximum active orders (3)", "MAX_ACTIVE_ORDERS", activeOrders, 3);
+        }
 
-        String driverLocationCode = driver.getCurrentLocation() != null
+        // Gate 2: Capacity Check (Strict)
+        int currentLoad = driver.getCurrentLoad() == null ? 0 : driver.getCurrentLoad();
+        int maxCapacity = driver.getMaxCapacity() == null ? 1 : driver.getMaxCapacity();
+
+        if (currentLoad >= maxCapacity) {
+            throw new com.umdelivery.api.exception.DispatchBlockedException(
+                    "Driver has reached maximum capacity", "MAX_CAPACITY", currentLoad, maxCapacity);
+        }
+
+        // 2. Perform Logic (Route Calc)
+        // Delegate to GraphRoutingService (reusing properly cached graph)
+        String driverLocationCode = driver.getCurrentLocation() != null && driver.getCurrentLocation().getCode() != null
                 ? driver.getCurrentLocation().getCode()
                 : order.getPickupLocation().getCode();
 
@@ -86,18 +105,12 @@ public class OrderAssignmentService {
         waypoints.addLast(order.getPickupLocation().getCode());
         waypoints.addLast(order.getDeliveryLocation().getCode());
 
-        PathResult pathResult = dijkstra.findPathThroughWaypoints(graph, waypoints);
+        PathResult pathResult = graphRoutingService.findPathThroughWaypoints(waypoints);
 
         if (!pathResult.isReachable()) {
-            System.err.println("WARNING: No graph path found for order " + orderId + ". Using fallback.");
-            // Fallback Logic
-            com.umdelivery.core.ds.MyLinkedList<String> directPath = new com.umdelivery.core.ds.MyLinkedList<>();
-            directPath.addLast(driverLocationCode);
-            if (!driverLocationCode.equals(order.getPickupLocation().getCode())) {
-                directPath.addLast(order.getPickupLocation().getCode());
-            }
-            directPath.addLast(order.getDeliveryLocation().getCode());
-            pathResult = new PathResult(directPath, 1000); // 1km fallback
+            log.warn("Dispatch failed: No route found for order {} from {} via {}",
+                    orderId, driverLocationCode, order.getPickupLocation().getCode());
+            throw new IllegalStateException("No valid route found for assignment");
         }
 
         // 3. Update State (Atomic)
@@ -108,7 +121,7 @@ public class OrderAssignmentService {
         orderRepository.save(order);
 
         driver.setStatus("delivering");
-        driver.setCurrentLoad(driver.getCurrentLoad() + 1);
+        driver.setCurrentLoad(currentLoad + 1); // Use local var to ensure null safety
         driverRepository.save(driver);
 
         // 4. Record Event
@@ -119,8 +132,9 @@ public class OrderAssignmentService {
         event.setTotalDistanceM(pathResult.getTotalDistance());
         try {
             List<String> pathList = new ArrayList<>();
-            for (String s : pathResult.getPath()) {
-                pathList.add(s);
+            com.umdelivery.core.ds.MyIterator<String> pathIt = pathResult.getPath().iterator();
+            while (pathIt.hasNext()) {
+                pathList.add(pathIt.next());
             }
             event.setPathJson(objectMapper.writeValueAsString(pathList));
         } catch (JsonProcessingException e) {

@@ -2,13 +2,14 @@ package com.umdelivery.api.dto;
 
 public class AuthResponse {
     private String token;
-    private UserDto user;
+    private UserDTO user;
 
-    public AuthResponse(String token, UserDto user) {
+    public AuthResponse(String token, UserDTO user) {
         this.token = token;
         this.user = user;
     }
 
+    // Getters
     public String getToken() {
         return token;
     }
@@ -17,11 +18,11 @@ public class AuthResponse {
         this.token = token;
     }
 
-    public UserDto getUser() {
+    public UserDTO getUser() {
         return user;
     }
 
-    public void setUser(UserDto user) {
+    public void setUser(UserDTO user) {
         this.user = user;
     }
 }

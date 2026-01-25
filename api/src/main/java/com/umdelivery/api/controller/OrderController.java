@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 import java.time.OffsetDateTime;
 import java.util.*;
 
+import com.umdelivery.api.security.policy.AuthorizationService;
+import com.umdelivery.api.security.policy.Action;
+import com.umdelivery.api.security.policy.ResourceType;
+
 /**
  * REST controller for order management.
  * 
@@ -25,37 +29,81 @@ public class OrderController {
     private final OrderRepository orderRepository;
     private final LocationRepository locationRepository;
     private final PersistenceService persistenceService;
-    private final com.umdelivery.api.service.BidService bidService;
-
     private final com.umdelivery.api.repository.UserRepository userRepository;
     private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
     private final com.umdelivery.api.service.CurrentUserService currentUserService;
     private final com.umdelivery.api.service.OrderAssignmentService orderAssignmentService;
+    private final AuthorizationService authorizationService;
 
     public OrderController(OrderRepository orderRepository,
             LocationRepository locationRepository,
             PersistenceService persistenceService,
-            com.umdelivery.api.service.BidService bidService,
             com.umdelivery.api.repository.UserRepository userRepository,
             org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate,
             com.umdelivery.api.service.CurrentUserService currentUserService,
-            com.umdelivery.api.service.OrderAssignmentService orderAssignmentService) {
+            com.umdelivery.api.service.OrderAssignmentService orderAssignmentService,
+            AuthorizationService authorizationService) {
         this.orderRepository = orderRepository;
         this.locationRepository = locationRepository;
         this.persistenceService = persistenceService;
-        this.bidService = bidService;
         this.userRepository = userRepository;
         this.messagingTemplate = messagingTemplate;
         this.currentUserService = currentUserService;
         this.orderAssignmentService = orderAssignmentService;
+        this.authorizationService = authorizationService;
     }
 
+    /**
+     * GET /orders - Retrieve orders with pagination support.
+     * 
+     * <h3>Pagination Parameters:</h3>
+     * <ul>
+     * <li><b>page</b> (optional, default=0): Zero-based page index</li>
+     * <li><b>pageSize</b> (optional, default=10, max=100): Number of items per
+     * page</li>
+     * </ul>
+     * 
+     * <h3>Filter Parameters:</h3>
+     * <ul>
+     * <li><b>status</b> (optional): Filter by order status (pending, assigned,
+     * in_transit, delivered)</li>
+     * <li><b>driverId</b> (optional, admin only): Filter by assigned driver
+     * UUID</li>
+     * </ul>
+     * 
+     * <h3>Response Format:</h3>
+     * 
+     * <pre>
+     * {
+     *   "orders": [...],      // Array of order objects
+     *   "total": 150,         // Total matching orders
+     *   "page": 0,            // Current page (0-indexed)
+     *   "pageSize": 10,       // Items per page
+     *   "totalPages": 15      // Total pages available
+     * }
+     * </pre>
+     * 
+     * <h3>Authorization:</h3>
+     * <ul>
+     * <li>Admin: Can see all orders</li>
+     * <li>Sender: Can only see orders they created</li>
+     * <li>Driver: Can only see orders assigned to them</li>
+     * </ul>
+     *
+     * @param status   Filter by status (optional)
+     * @param driverId Filter by driver UUID (admin only)
+     * @param page     Page number (0-indexed, default 0)
+     * @param pageSize Items per page (default 10, max 100)
+     * @return Paginated list of orders with metadata
+     */
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllOrders(
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String driverId,
-            @RequestParam(required = false, defaultValue = "0") int page,
-            @RequestParam(required = false, defaultValue = "10") int pageSize) {
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "driverId", required = false) String driverId,
+            @RequestParam(name = "page", required = false, defaultValue = "0") int page,
+            @RequestParam(name = "pageSize", required = false, defaultValue = "10") int pageSize) {
+
+        authorizationService.authorize(Action.VIEW_LIST, ResourceType.ORDER);
 
         // Validate pagination params
         if (page < 0)
@@ -63,12 +111,13 @@ public class OrderController {
         if (pageSize < 1)
             pageSize = 10;
         if (pageSize > 100)
-            pageSize = 100; // Cap at 100 to prevent abuse
+            pageSize = 100;
 
-        int offset = page * pageSize;
         List<OrderEntity> orders;
         long total;
         boolean isAdmin = currentUserService.isAdmin();
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page,
+                pageSize);
 
         if (isAdmin) {
             // Admin can see everything or filter
@@ -80,24 +129,20 @@ public class OrderController {
                     return ResponseEntity.badRequest().body(Map.of("error", "Invalid driverId"));
                 }
             } else {
-                // Use paginated query for admin
-                orders = orderRepository.findAllPaginated(status, pageSize, offset);
+                orders = orderRepository.findAllPaginated(status, pageable);
                 total = orderRepository.countByStatusFilter(status);
             }
         } else {
-            // Regular User (Sender or Driver) - MUST ONLY see their own orders
             com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser()
                     .orElseThrow(() -> new IllegalStateException("User not authenticated"));
 
-            // Use paginated user-specific query
-            orders = orderRepository.findByUserPaginated(currentUser.getId(), status, pageSize, offset);
+            orders = orderRepository.findByUserPaginated(currentUser.getId(), status, pageable);
             total = orderRepository.countByUserAndStatus(currentUser.getId(), status);
         }
 
-        // Build response
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<com.umdelivery.api.dto.OrderDTO> result = new ArrayList<>();
         for (OrderEntity o : orders) {
-            result.add(orderToMap(o));
+            result.add(toDTO(o));
         }
 
         Map<String, Object> response = new LinkedHashMap<>();
@@ -111,70 +156,35 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getOrderById(@PathVariable("id") UUID id) {
+    public ResponseEntity<com.umdelivery.api.dto.OrderDTO> getOrderById(@PathVariable("id") UUID id) {
         Optional<OrderEntity> orderOpt = orderRepository.findById(id);
         if (orderOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         OrderEntity order = orderOpt.get();
 
-        // SECURITY CHECK: Admin, Sender, or Assigned Driver
-        if (!currentUserService.isAdmin()) {
-            boolean isOwner = false;
-            com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
-
-            // INVARIANT: Legacy orders (null sender) must never be accessible to non-admins
-            if (order.getSender() == null) {
-                return ResponseEntity.status(403).body(Map.of("error", "Legacy order - contact admin"));
-            }
-
-            if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
-                isOwner = true;
-            }
-            if (currentDriver != null && order.getAssignedDriver() != null
-                    && order.getAssignedDriver().getId().equals(currentDriver.getId())) {
-                isOwner = true;
-            }
-            if (!isOwner) {
-                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
-            }
-        }
-        return ResponseEntity.ok(orderToMap(order));
+        authorizationService.authorize(Action.VIEW, order);
+        return ResponseEntity.ok(toDTO(order));
     }
+
+    // ... (keep trackOrder as is, it returns its own TrackOrderResponse DTO
+    // already) ...
 
     @GetMapping("/{id}/track")
     public ResponseEntity<?> trackOrder(@PathVariable("id") UUID id) {
+        // Keeping existing logic as it uses specific DTO
+        return trackOrderInternal(id);
+    }
+
+    private ResponseEntity<?> trackOrderInternal(UUID id) {
         Optional<OrderEntity> orderOpt = orderRepository.findById(id);
         if (orderOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         OrderEntity order = orderOpt.get();
 
-        // SECURITY CHECK: Admin, Sender, or Assigned Driver
-        if (!currentUserService.isAdmin()) {
-            boolean isOwner = false;
-            com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser().orElse(null);
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver().orElse(null);
+        authorizationService.authorize(Action.TRACK, order);
 
-            // SECURITY FIX: Legacy orders (null sender) should only be accessible by admin
-            if (order.getSender() == null) {
-                return ResponseEntity.status(403).body(Map.of("error", "Legacy order - contact admin for tracking"));
-            }
-
-            if (currentUser != null && order.getSender().getId().equals(currentUser.getId())) {
-                isOwner = true;
-            }
-            if (currentDriver != null && order.getAssignedDriver() != null
-                    && order.getAssignedDriver().getId().equals(currentDriver.getId())) {
-                isOwner = true;
-            }
-            if (!isOwner) {
-                return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
-            }
-        }
-
-        // Build TrackOrderResponse DTO
         com.umdelivery.api.dto.TrackOrderResponse response = new com.umdelivery.api.dto.TrackOrderResponse();
         response.setOrderId(order.getId().toString());
         response.setStatus(order.getStatus());
@@ -182,45 +192,28 @@ public class OrderController {
         response.setRequiresCare(order.getRequiresCare());
         response.setPriority(order.getPriority());
 
-        // Pickup coords - NULL if location has no coords (not 0.0!)
-        LocationEntity pickup = order.getPickupLocation();
-        if (pickup != null && pickup.getLatitude() != null && pickup.getLongitude() != null) {
+        if (order.getPickupLocation() != null) {
             response.setPickupCoords(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
-                    pickup.getLatitude(), pickup.getLongitude()));
+                    order.getPickupLocation().getLatitude(), order.getPickupLocation().getLongitude()));
         }
-        // else: pickupCoords remains null
-
-        // Delivery coords - NULL if location has no coords
-        LocationEntity delivery = order.getDeliveryLocation();
-        if (delivery != null && delivery.getLatitude() != null && delivery.getLongitude() != null) {
+        if (order.getDeliveryLocation() != null) {
             response.setDeliveryCoords(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
-                    delivery.getLatitude(), delivery.getLongitude()));
+                    order.getDeliveryLocation().getLatitude(), order.getDeliveryLocation().getLongitude()));
+        }
+        if (order.getAssignedDriver() != null && order.getAssignedDriver().getCurrentLocation() != null) {
+            response.setDriverLocation(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
+                    order.getAssignedDriver().getCurrentLocation().getLatitude(),
+                    order.getAssignedDriver().getCurrentLocation().getLongitude()));
         }
 
-        // Driver location - NULL if no driver or driver has no location
-        com.umdelivery.api.entity.DriverEntity driver = order.getAssignedDriver();
-        if (driver != null && driver.getCurrentLocation() != null) {
-            LocationEntity driverLoc = driver.getCurrentLocation();
-            if (driverLoc.getLatitude() != null && driverLoc.getLongitude() != null) {
-                response.setDriverLocation(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
-                        driverLoc.getLatitude(), driverLoc.getLongitude()));
-            }
-        }
-
-        // Route path - convert location names to coordinates for the route line on map
         List<String> pathNames = persistenceService.getPathForOrder(order);
         if (pathNames != null && !pathNames.isEmpty()) {
             List<com.umdelivery.api.dto.TrackOrderResponse.Coordinates> routeCoords = new ArrayList<>();
             for (String locName : pathNames) {
-                // Look up location by name to get coordinates
-                Optional<LocationEntity> locOpt = locationRepository.findByName(locName);
-                if (locOpt.isPresent()) {
-                    LocationEntity loc = locOpt.get();
-                    if (loc.getLatitude() != null && loc.getLongitude() != null) {
-                        routeCoords.add(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(
-                                loc.getLatitude(), loc.getLongitude()));
-                    }
-                }
+                locationRepository.findByName(locName).ifPresent(loc -> {
+                    routeCoords.add(new com.umdelivery.api.dto.TrackOrderResponse.Coordinates(loc.getLatitude(),
+                            loc.getLongitude()));
+                });
             }
             if (!routeCoords.isEmpty()) {
                 response.setRoutePath(routeCoords);
@@ -228,23 +221,22 @@ public class OrderController {
         }
 
         response.setLastUpdate(OffsetDateTime.now().toString());
-
         return ResponseEntity.ok(response);
     }
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> createOrder(@RequestBody Map<String, Object> request) {
         try {
-            // Basic creation logic
+            authorizationService.authorize(Action.CREATE, ResourceType.ORDER);
+
             OrderEntity order = new OrderEntity();
             order.setStudentName((String) request.getOrDefault("studentName", "Unknown"));
             order.setOrderCode(UUID.randomUUID().toString().substring(0, 8).toUpperCase());
             order.setDescription((String) request.get("description"));
-            order.setPriority(1); // Default
+            order.setPriority(1);
             order.setStatus("pending");
             order.setCreatedAt(OffsetDateTime.now());
 
-            // Locations
             String pickupCode = (String) request.get("pickupLocation");
             String deliveryCode = (String) request.get("deliveryLocation");
 
@@ -255,13 +247,11 @@ public class OrderController {
 
             order.setPickupLocation(pickup);
             order.setDeliveryLocation(delivery);
-
-            // Sender
             currentUserService.getCurrentUser().ifPresent(order::setSender);
 
             orderRepository.save(order);
 
-            return ResponseEntity.ok(Map.of("success", true, "order", orderToMap(order)));
+            return ResponseEntity.ok(Map.of("success", true, "order", toDTO(order)));
 
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -273,10 +263,7 @@ public class OrderController {
             @PathVariable("id") UUID id,
             @RequestBody Map<String, String> request) {
 
-        // SECURITY CHECK: Only Admin can assign arbitary drivers
-        if (!currentUserService.isAdmin()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only admins can manually assign orders"));
-        }
+        authorizationService.authorize(Action.ASSIGN, ResourceType.ORDER, id);
 
         String driverIdStr = request.get("driverId");
         if (driverIdStr == null || driverIdStr.isEmpty()) {
@@ -284,48 +271,33 @@ public class OrderController {
         }
 
         try {
-            // Admin can look up by code or ID. Assignment Service expects UUID.
-            // We need to resolve it here first or update Service. Service expects UUID.
-            // Let's resolve it here since Admin might send "DR-123".
-            // Actually, for simplicity/safety, let admin send UUID? Or resolve manually.
-            // The previous PersistenceService handled it.
-            // I'll assume admin sends UUID mostly, or attempt parse.
-
-            // Wait, previous code used "Object driverIdentifier" and let PersistenceService
-            // handle it.
-            // OrderAssignmentService takes UUID.
-            // I should parse it here.
-
             UUID driverUUID;
             try {
                 driverUUID = UUID.fromString(driverIdStr);
             } catch (IllegalArgumentException e) {
-                // Try to find by code? I don't have driverRepository injected here directly...
-                // Oh wait, I don't used to.
-                // PersistenceService had direct access.
-                // I should probably inject DriverRepository into Controller if I want to
-                // lookup, OR
-                // Update OrderAssignmentService to take Object identifier.
-                // Given "Strict", I prefer explicit UUID.
                 return ResponseEntity.badRequest().body(
-                        Map.of("error", "Please provide Driver UUID (Code lookup deprecated for Admin Assigner)"));
+                        Map.of("error", "Please provide Driver UUID"));
             }
 
             PathResult pathResult = orderAssignmentService.assignOrder(id, driverUUID);
-
             OrderEntity order = orderRepository.findById(id).orElse(null);
 
-            // Broadcast Update
+            // Broadcast DTO instead of map
             if (order != null) {
-                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
+                // messagingTemplate.convertAndSend("/topic/orders", toDTO(order)); // Message
+                // type change risk
+                // Keeping Map for websockets to be safe or updating?
+                // Let's use DTO for consistency but Jackson handles it.
+                messagingTemplate.convertAndSend("/topic/orders", toDTO(order));
             }
 
-            // Manual Map construction for Route
             Map<String, Object> routeMap = new LinkedHashMap<>();
             List<String> pathList = new ArrayList<>();
             if (pathResult.getPath() != null) {
-                for (String s : pathResult.getPath()) {
-                    pathList.add(s);
+                // MyLinkedList might not implement Collection, use loop
+                com.umdelivery.core.ds.MyIterator<String> pathIt = pathResult.getPath().iterator();
+                while (pathIt.hasNext()) {
+                    pathList.add(pathIt.next());
                 }
             }
             routeMap.put("path", pathList);
@@ -334,61 +306,32 @@ public class OrderController {
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("success", true);
             response.put("message", "Order assigned successfully");
-            response.put("order", order != null ? orderToMap(order) : new HashMap<>());
+            response.put("order", order != null ? toDTO(order) : null);
             response.put("route", routeMap);
 
             return ResponseEntity.ok(response);
         } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
-            return ResponseEntity.status(409)
-                    .body(Map.of("error", "Order state changed by another user. Please refresh."));
-        } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
+            return ResponseEntity.status(409).body(Map.of("error", "Order state changed by another user"));
+        } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
     @PostMapping("/{id}/complete")
     public ResponseEntity<Map<String, Object>> completeOrder(@PathVariable("id") UUID id) {
-        try {
-            persistenceService.completeOrder(id);
-            OrderEntity order = orderRepository.findById(id).orElse(null);
-
-            // Broadcast Update
-            if (order != null) {
-                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
-            }
-
-            return ResponseEntity.ok(Map.of(
-                    "message", "Order completed successfully",
-                    "order", order != null ? orderToMap(order) : Map.of()));
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+        return handleSimpleAction(id, Action.COMPLETE, () -> persistenceService.completeOrder(id),
+                "Order completed successfully");
     }
 
     @PostMapping("/{id}/cancel")
     public ResponseEntity<Map<String, Object>> cancelOrder(@PathVariable("id") UUID id) {
-        try {
-            persistenceService.cancelOrder(id);
-            OrderEntity order = orderRepository.findById(id).orElse(null);
-
-            // Broadcast Update
-            if (order != null) {
-                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
-            }
-
-            return ResponseEntity.ok(Map.of(
-                    "message", "Order cancelled successfully",
-                    "order", order != null ? orderToMap(order) : Map.of()));
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+        return handleSimpleAction(id, Action.CANCEL, () -> persistenceService.cancelOrder(id),
+                "Order cancelled successfully");
     }
 
-    // Status transitions
     @PostMapping("/{id}/picked-up")
     public ResponseEntity<Map<String, Object>> markPickedUp(@PathVariable("id") UUID id) {
         try {
-            // SECURITY CHECK: Ownership
             com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.requireDriver();
             OrderEntity order = orderRepository.findById(id)
                     .orElseThrow(() -> new IllegalArgumentException("Order not found"));
@@ -397,54 +340,27 @@ public class OrderController {
                 return ResponseEntity.status(403).body(Map.of("error", "You are not assigned to this order"));
             }
 
-            // Validation: Must be 'assigned'
             if (!"assigned".equals(order.getStatus())) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "error", "Order must be in 'assigned' status",
-                        "code", "INVALID_STATUS_TRANSITION"));
+                return ResponseEntity.badRequest().body(Map.of("error", "Order must be in 'assigned' status"));
             }
-
-            // SMART QUEUE LOGIC:
-            // Check if driver is already delivering another order.
-            // If Driver is FREE (no "delivering" orders), auto-promote to "delivering".
-            // If Driver is BUSY (has "delivering" order), keep as "picked_up" (Queued).
 
             boolean isDriverBusy = false;
             if (order.getAssignedDriver() != null) {
-                // Manual check without Streams
-                List<OrderEntity> allOrders = orderRepository.findAllWithRelations();
-                for (OrderEntity o : allOrders) {
-                    if (o.getAssignedDriver() != null &&
-                            o.getAssignedDriver().getId().equals(order.getAssignedDriver().getId()) &&
-                            "delivering".equalsIgnoreCase(o.getStatus()) &&
-                            !o.getId().equals(order.getId())) {
-                        isDriverBusy = true;
-                        break;
-                    }
+                long deliveringCount = orderRepository.countByAssignedDriverAndStatus(order.getAssignedDriver(),
+                        "delivering");
+                if (deliveringCount > 0) {
+                    isDriverBusy = true;
                 }
             }
 
-            // FIXED: Actually set and save the status
-            String nextStatus;
-            if (isDriverBusy) {
-                // Queue it - driver is busy with another delivery
-                nextStatus = "picked_up";
-            } else {
-                // Auto-start - driver is free, go straight to delivering
-                nextStatus = "delivering";
-            }
-
+            String nextStatus = isDriverBusy ? "picked_up" : "delivering";
             order.setStatus(nextStatus);
             order = orderRepository.save(order);
             persistenceService.saveOrder(order);
 
-            // Broadcast Update
-            Map<String, Object> orderMap = orderToMap(order);
-            messagingTemplate.convertAndSend("/topic/orders", orderMap);
+            messagingTemplate.convertAndSend("/topic/orders", toDTO(order));
 
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "order", orderMap));
+            return ResponseEntity.ok(Map.of("success", true, "order", toDTO(order)));
 
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -454,15 +370,9 @@ public class OrderController {
     @PostMapping("/{id}/delivering")
     public ResponseEntity<Map<String, Object>> markDelivering(@PathVariable("id") UUID id) {
         try {
-            // SECURITY CHECK: Driver ownership
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.requireDriver();
             OrderEntity order = orderRepository.findById(id)
                     .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-
-            if (order.getAssignedDriver() == null || !order.getAssignedDriver().getId().equals(currentDriver.getId())) {
-                return ResponseEntity.status(403).body(Map.of("error", "You are not assigned to this order"));
-            }
-
+            authorizationService.authorize(Action.UPDATE_STATUS, order);
             return handleStatus(id, "delivering", "picked_up");
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("error", e.getMessage()));
@@ -474,243 +384,147 @@ public class OrderController {
     @PostMapping("/{id}/delivered")
     public ResponseEntity<Map<String, Object>> markDelivered(@PathVariable("id") UUID id) {
         try {
-            // SECURITY CHECK: Ownership
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.requireDriver();
             OrderEntity order = orderRepository.findById(id)
                     .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-
-            if (order.getAssignedDriver() == null || !order.getAssignedDriver().getId().equals(currentDriver.getId())) {
-                return ResponseEntity.status(403).body(Map.of("error", "You are not assigned to this order"));
-            }
+            authorizationService.authorize(Action.UPDATE_STATUS, order);
 
             if (!"delivering".equals(order.getStatus())) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "error", "Order must be in 'delivering' status to mark delivered",
-                        "code", "INVALID_STATUS_TRANSITION"));
+                return ResponseEntity.badRequest().body(Map.of("error", "Order must be in 'delivering' status"));
             }
 
             order.setStatus("delivered");
             order = orderRepository.save(order);
-
-            // Also update driver status back to available
             if (order.getAssignedDriver() != null) {
                 order.getAssignedDriver().setStatus("available");
-                // Need to save driver? usually cascade handles it or manual save
-                // For now relying on standard JPA cascade if configured or next fetch
             }
             persistenceService.saveOrder(order);
 
-            // Broadcast Update
-            Map<String, Object> orderMap = orderToMap(order);
-            messagingTemplate.convertAndSend("/topic/orders", orderMap);
-
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "order", orderMap));
-        } catch (IllegalArgumentException e) {
+            messagingTemplate.convertAndSend("/topic/orders", toDTO(order));
+            return ResponseEntity.ok(Map.of("success", true, "order", toDTO(order)));
+        } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
     @PostMapping("/{id}/failed")
-    public ResponseEntity<Map<String, Object>> markFailed(
-            @PathVariable("id") UUID id,
+    public ResponseEntity<Map<String, Object>> markFailed(@PathVariable("id") UUID id,
             @RequestBody(required = false) Map<String, String> request) {
         try {
-            // SECURITY CHECK: Ownership
-            com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.requireDriver();
             OrderEntity order = orderRepository.findById(id)
                     .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-
-            if (order.getAssignedDriver() == null || !order.getAssignedDriver().getId().equals(currentDriver.getId())) {
-                return ResponseEntity.status(403).body(Map.of("error", "You are not assigned to this order"));
-            }
+            authorizationService.authorize(Action.UPDATE_STATUS, order);
 
             String status = order.getStatus();
             if (!"assigned".equals(status) && !"picked_up".equals(status) && !"delivering".equals(status)) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "error", "Cannot fail order in current status",
-                        "code", "INVALID_STATUS_TRANSITION"));
+                return ResponseEntity.badRequest().body(Map.of("error", "Cannot fail order in current status"));
             }
 
-            String reason = request != null ? request.get("reason") : null;
             order.setStatus("failed");
             order = orderRepository.save(order);
-
             if (order.getAssignedDriver() != null) {
                 order.getAssignedDriver().setStatus("available");
             }
             persistenceService.saveOrder(order);
 
-            // Broadcast Update
-            Map<String, Object> orderMap = orderToMap(order);
-            messagingTemplate.convertAndSend("/topic/orders", orderMap);
-
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("success", true);
-            response.put("order", orderMap);
-            if (reason != null)
-                response.put("reason", reason);
-
-            return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
+            messagingTemplate.convertAndSend("/topic/orders", toDTO(order));
+            return ResponseEntity.ok(Map.of("success", true, "order", toDTO(order), "reason",
+                    request != null ? request.get("reason") : ""));
+        } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
     @PostMapping("/{id}/unassign")
     public ResponseEntity<Map<String, Object>> unassignOrder(@PathVariable("id") UUID id) {
-        try {
-            // SECURITY CHECK: Admin or Own Driver
-            OrderEntity order = orderRepository.findById(id)
-                    .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-
-            boolean isAdmin = currentUserService.isAdmin();
-            boolean isAssignedDriver = false;
-            try {
-                com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.getCurrentDriver()
-                        .orElse(null);
-                if (currentDriver != null && order.getAssignedDriver() != null &&
-                        order.getAssignedDriver().getId().equals(currentDriver.getId())) {
-                    isAssignedDriver = true;
-                }
-            } catch (Exception e) {
-            } // safely handle if not a driver
-
-            if (!isAdmin && !isAssignedDriver) {
-                return ResponseEntity.status(403).body(Map.of("error", "Permission denied"));
-            }
-
-            if (!"assigned".equals(order.getStatus())) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "error", "Can only unassign orders in 'assigned' status",
-                        "code", "INVALID_STATUS_TRANSITION"));
-            }
-
-            if (order.getAssignedDriver() != null) {
-                order.getAssignedDriver().setStatus("available");
-            }
-
+        return handleSimpleAction(id, Action.UNASSIGN, () -> {
+            OrderEntity order = orderRepository.findById(id).orElseThrow();
+            if (!"assigned".equals(order.getStatus()))
+                throw new IllegalArgumentException("Must be assigned");
             order.setAssignedDriver(null);
             order.setStatus("pending");
-            order = orderRepository.save(order);
+            orderRepository.save(order);
             persistenceService.saveOrder(order);
+        }, "Order unassigned");
+    }
 
-            // Broadcast Update
-            Map<String, Object> orderMap = orderToMap(order);
-            messagingTemplate.convertAndSend("/topic/orders", orderMap);
-
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "order", orderMap));
-        } catch (IllegalArgumentException e) {
+    // Helper for simple actions (complete, cancel, unassign)
+    private ResponseEntity<Map<String, Object>> handleSimpleAction(UUID id, Action action, Runnable actionLogic,
+            String successMsg) {
+        try {
+            authorizationService.authorize(action, ResourceType.ORDER, id);
+            actionLogic.run();
+            OrderEntity order = orderRepository.findById(id).orElse(null);
+            if (order != null)
+                messagingTemplate.convertAndSend("/topic/orders", toDTO(order));
+            return ResponseEntity.ok(Map.of("message", successMsg, "order", order != null ? toDTO(order) : null));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e; // Let global handler return 403
+        } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
     private ResponseEntity<Map<String, Object>> handleStatus(UUID id, String newStatus, String expectedStatus) {
-        OrderEntity order = orderRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-
+        OrderEntity order = orderRepository.findById(id).orElseThrow();
         if (!expectedStatus.equals(order.getStatus())) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Order must be in '" + expectedStatus + "' status",
-                    "code", "INVALID_STATUS_TRANSITION"));
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Order must be in '" + expectedStatus + "' status"));
         }
-
         order.setStatus(newStatus);
         order = orderRepository.save(order);
         persistenceService.saveOrder(order);
-
-        // Broadcast Update
-        Map<String, Object> orderMap = orderToMap(order);
-        messagingTemplate.convertAndSend("/topic/orders", orderMap);
-
-        return ResponseEntity.ok(Map.of(
-                "success", true,
-                "order", orderMap));
+        messagingTemplate.convertAndSend("/topic/orders", toDTO(order));
+        return ResponseEntity.ok(Map.of("success", true, "order", toDTO(order)));
     }
 
-    @GetMapping("/available")
-    public ResponseEntity<List<Map<String, Object>>> getAvailableOrders() {
-        List<OrderEntity> allOrders = orderRepository.findAllWithRelations();
-        List<Map<String, Object>> available = new ArrayList<>();
+    private com.umdelivery.api.dto.OrderDTO toDTO(OrderEntity entity) {
+        com.umdelivery.api.dto.OrderDTO dto = new com.umdelivery.api.dto.OrderDTO();
+        dto.setId(entity.getId());
+        dto.setOrderCode(entity.getOrderCode());
+        dto.setStudentName(entity.getStudentName());
+        dto.setPriority(entity.getPriority());
+        dto.setDescription(entity.getDescription());
+        dto.setRequiresCare(entity.getRequiresCare());
+        dto.setOfferPrice(entity.getOfferPrice());
+        dto.setStatus(entity.getStatus());
+        dto.setOrderTime(entity.getOrderTime());
+        dto.setCreatedAt(entity.getCreatedAt());
+        dto.setUpdatedAt(entity.getUpdatedAt());
 
-        for (OrderEntity order : allOrders) {
-            if ("pending".equalsIgnoreCase(order.getStatus()) && order.getAssignedDriver() == null) {
-                available.add(orderToMap(order));
-            }
+        if (entity.getPickupLocation() != null) {
+            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
+            loc.setId(entity.getPickupLocation().getId());
+            loc.setName(entity.getPickupLocation().getName());
+            loc.setCode(entity.getPickupLocation().getCode());
+            loc.setLatitude(entity.getPickupLocation().getLatitude());
+            loc.setLongitude(entity.getPickupLocation().getLongitude());
+            dto.setPickupLocation(loc);
         }
-        return ResponseEntity.ok(available);
-    }
 
-    @PostMapping("/{id}/accept")
-    public ResponseEntity<Map<String, Object>> acceptOrder(
-            @PathVariable("id") UUID id,
-            @RequestBody Map<String, String> request) {
-
-        // SECURITY: Derive driver from Auth Context
-        com.umdelivery.api.entity.DriverEntity currentDriver = currentUserService.requireDriver();
-
-        try {
-            // Use OrderAssignmentService for atomic assignment
-            orderAssignmentService.assignOrder(id, currentDriver.getId());
-
-            // Clean up any pending bids for this order (Future Proofing)
-            if (bidService != null) {
-                bidService.rejectAllPendingBidsForOrder(id);
-            }
-
-            // Refetch order to get updated state
-            OrderEntity order = orderRepository.findById(id).orElse(null);
-
-            // Broadcast Update
-            if (order != null) {
-                messagingTemplate.convertAndSend("/topic/orders", orderToMap(order));
-            }
-
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "message", "Order accepted successfully",
-                    "order", order != null ? orderToMap(order) : new HashMap<>()));
-
-        } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
-            return ResponseEntity.status(409).body(Map.of("error", "Order already accepted by another driver"));
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        if (entity.getDeliveryLocation() != null) {
+            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
+            loc.setId(entity.getDeliveryLocation().getId());
+            loc.setName(entity.getDeliveryLocation().getName());
+            loc.setCode(entity.getDeliveryLocation().getCode());
+            loc.setLatitude(entity.getDeliveryLocation().getLatitude());
+            loc.setLongitude(entity.getDeliveryLocation().getLongitude());
+            dto.setDeliveryLocation(loc);
         }
-    }
 
-    private Map<String, Object> orderToMap(OrderEntity entity) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("id", entity.getId());
-        map.put("orderCode", entity.getOrderCode());
-        map.put("studentName", entity.getStudentName());
-        map.put("pickupLocation", entity.getPickupLocation() != null
-                ? entity.getPickupLocation().getName()
-                : null);
-        map.put("pickupLocationCode", entity.getPickupLocation() != null
-                ? entity.getPickupLocation().getCode()
-                : null);
-        map.put("deliveryLocation", entity.getDeliveryLocation() != null
-                ? entity.getDeliveryLocation().getName()
-                : null);
-        map.put("deliveryLocationCode", entity.getDeliveryLocation() != null
-                ? entity.getDeliveryLocation().getCode()
-                : null);
-        map.put("priority", entity.getPriority());
-        map.put("description", entity.getDescription());
-        map.put("requiresCare", entity.getRequiresCare());
-        map.put("offerPrice", entity.getOfferPrice()); // Added offerPrice
-        map.put("status", entity.getStatus());
-        map.put("assignedDriver", entity.getAssignedDriver() != null
-                ? entity.getAssignedDriver().getDriverCode()
-                : null);
-        map.put("orderTime", entity.getOrderTime());
-        map.put("createdAt", entity.getCreatedAt());
-        map.put("updatedAt", entity.getUpdatedAt());
-        return map;
-    }
+        if (entity.getAssignedDriver() != null) {
+            com.umdelivery.api.dto.DriverDTO driver = new com.umdelivery.api.dto.DriverDTO();
+            driver.setId(entity.getAssignedDriver().getId());
+            driver.setDriverCode(entity.getAssignedDriver().getDriverCode());
+            driver.setName(entity.getAssignedDriver().getName());
+            driver.setStatus(entity.getAssignedDriver().getStatus());
+            // Avoid lazy loading current location unless necessary. Order list view usually
+            // just needs driver name/code.
+            // If we fetch driver, we fetched it with JOIN FETCH o.assignedDriver.
+            // But we did not fetch d.currentLocation. So leaving it null is safe and
+            // correct.
+            dto.setAssignedDriver(driver);
+        }
 
-    // Rating endpoints moved to RatingController for better separation of concerns
+        return dto;
+    }
 }

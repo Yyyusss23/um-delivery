@@ -1,15 +1,11 @@
 package com.umdelivery.core.ds;
 
-import java.util.Iterator;
-import java.util.NoSuchElementException;
-
 /**
- * Custom implementation of a dynamic array (ArrayList).
- * Built from scratch for WIA1002.
+ * Custom implementation of a dynamic array.
  *
  * @param <E> Element type
  */
-public class MyArrayList<E> implements Iterable<E> {
+public class MyArrayList<E> {
     private static final int DEFAULT_CAPACITY = 10;
     private Object[] elements;
     private int size;
@@ -63,7 +59,7 @@ public class MyArrayList<E> implements Iterable<E> {
         if (numMoved > 0)
             System.arraycopy(elements, index + 1, elements, index, numMoved);
 
-        elements[--size] = null; // Clear to let GC do its work
+        elements[--size] = null;
         return oldValue;
     }
 
@@ -126,9 +122,9 @@ public class MyArrayList<E> implements Iterable<E> {
             throw new IndexOutOfBoundsException("Index: " + index + ", Size: " + size);
     }
 
-    @Override
-    public Iterator<E> iterator() {
-        return new Iterator<E>() {
+    // Iterator for traversal
+    public MyIterator<E> iterator() {
+        return new MyIterator<E>() {
             private int cursor = 0;
 
             @Override
@@ -139,13 +135,13 @@ public class MyArrayList<E> implements Iterable<E> {
             @Override
             public E next() {
                 if (cursor >= size)
-                    throw new NoSuchElementException();
+                    throw new IllegalStateException("No more elements");
                 return get(cursor++);
             }
         };
     }
 
-    // Helper to convert to Java Array for compatibility
+    // Convert to array
     public Object[] toArray() {
         Object[] arr = new Object[size];
         System.arraycopy(elements, 0, arr, 0, size);

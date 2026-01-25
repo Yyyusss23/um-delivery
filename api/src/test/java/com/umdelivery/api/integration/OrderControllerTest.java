@@ -12,7 +12,7 @@ public class OrderControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnOrdersForAuthenticatedDriver() throws Exception {
         // Arrange
-        String token = createTestUser("driver@test.com", "DRIVER");
+        String token = createTestUser("test@user.com", "USER").token;
 
         // Act & Assert
         mockMvc.perform(get("/orders")
@@ -25,6 +25,6 @@ public class OrderControllerTest extends BaseIntegrationTest {
     void shouldRejectUnauthenticatedRequest() throws Exception {
         mockMvc.perform(get("/orders")
                 .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 }

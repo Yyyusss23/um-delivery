@@ -1,5 +1,6 @@
 package com.umdelivery.core.graph;
 
+import com.umdelivery.core.ds.MyIterator;
 import com.umdelivery.core.ds.MyLinkedList;
 
 /**
@@ -15,6 +16,11 @@ public class PathResult {
     public PathResult(MyLinkedList<String> path, int totalDistance) {
         this.path = path;
         this.totalDistance = totalDistance;
+    }
+
+    // Factory method for no path found
+    public static PathResult notFound() {
+        return new PathResult(new MyLinkedList<>(), -1);
     }
 
     public MyLinkedList<String> getPath() {
@@ -38,10 +44,11 @@ public class PathResult {
             return "No path found";
         }
         StringBuilder sb = new StringBuilder();
-        for (String loc : path) {
+        MyIterator<String> iter = path.iterator();
+        while (iter.hasNext()) {
             if (sb.length() > 0)
                 sb.append(" -> ");
-            sb.append(loc);
+            sb.append(iter.next());
         }
         sb.append(" (Distance: ").append(totalDistance).append(")");
         return sb.toString();

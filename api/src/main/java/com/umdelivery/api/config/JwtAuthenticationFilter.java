@@ -9,7 +9,6 @@ import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -19,12 +18,14 @@ import java.io.IOException;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final JwtService jwtService;
-    private final UserDetailsService userDetailsService;
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserDetailsService userDetailsService) {
+    private final JwtService jwtService;
+    private final com.umdelivery.api.repository.UserRepository userRepository;
+
+    public JwtAuthenticationFilter(JwtService jwtService, com.umdelivery.api.repository.UserRepository userRepository) {
         this.jwtService = jwtService;
-        this.userDetailsService = userDetailsService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -34,7 +35,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain) throws ServletException, IOException {
         final String authHeader = request.getHeader("Authorization");
         final String jwt;
-        final String userEmail;
+        final String userId;
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
@@ -43,15 +44,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             jwt = authHeader.substring(7);
-            userEmail = jwtService.extractUsername(jwt);
+            userId = jwtService.extractUserId(jwt);
 
-            // DEBUG: Log interception
-            System.out.println("JWT Filter: Processing token for " + userEmail);
+            // DEBUG: Log interception (Debug level only)
+            logger.debug("Processing token for user ID: {}", userId);
 
-            if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
+            if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                // Load User by ID (Principal)
+                UserDetails userDetails = this.userRepository.findById(java.util.UUID.fromString(userId))
+                        .orElse(null);
 
-                if (jwtService.isTokenValid(jwt, userDetails)) {
+                if (userDetails != null && jwtService.isTokenValid(jwt, userDetails)) {
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             userDetails,
                             null,
@@ -59,18 +62,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     authToken.setDetails(
                             new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
-                    System.out.println(
-                            "JWT Filter: Authenticated " + userEmail + " with roles " + userDetails.getAuthorities());
+                    logger.debug("Authenticated user: {} with roles: {}", userDetails.getUsername(),
+                            userDetails.getAuthorities());
                 } else {
-                    System.out.println("JWT Filter: Token INVALID for " + userEmail);
+                    logger.warn("Invalid token for user ID: {}", userId);
                 }
             }
-        } catch (io.jsonwebtoken.MalformedJwtException | io.jsonwebtoken.ExpiredJwtException
-                | io.jsonwebtoken.security.SignatureException e) {
-            // Warn only, don't spam stack trace for common auth errors
-            System.err.println("JWT Filter: Invalid Token - " + e.getMessage());
+        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+            logger.warn("EVENT=AUTHN_FAIL reason=EXPIRED path={} method={}", request.getRequestURI(),
+                    request.getMethod());
+        } catch (io.jsonwebtoken.security.SignatureException | io.jsonwebtoken.MalformedJwtException e) {
+            logger.warn("EVENT=AUTHN_FAIL reason=INVALID_SIGNATURE path={} method={}", request.getRequestURI(),
+                    request.getMethod());
         } catch (Exception e) {
-            System.err.println("JWT Filter: Unexpected Error - " + e.getMessage());
+            logger.error("EVENT=AUTHN_FAIL reason=UNKNOWN_ERROR path={} method={} error={}", request.getRequestURI(),
+                    request.getMethod(), e.getMessage());
         }
         filterChain.doFilter(request, response);
     }

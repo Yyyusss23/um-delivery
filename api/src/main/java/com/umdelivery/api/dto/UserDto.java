@@ -1,35 +1,62 @@
 package com.umdelivery.api.dto;
 
-import com.umdelivery.api.entity.UserEntity;
 import java.util.UUID;
 
-public class UserDto {
+public class UserDTO {
     private UUID id;
-    private String email;
-    private String name;
+    private String fullName;
     private String role;
+    private String email; // Only for self or admin? Let's include for now as per current maps
+    private String phone;
 
-    // Driver specific fields
+    // Optional Driver Fields (for /me context)
     private UUID driverId;
     private String driverCode;
-    private String status;
     private String vehicleType;
     private String plateNumber;
+    private String status;
 
-    public UserDto(UserEntity user) {
-        this.id = user.getId();
-        this.email = user.getEmail();
-        this.name = user.getFullName();
-        this.role = user.getRole();
+    public UserDTO() {
     }
 
-    // Getters and Setters
+    public UserDTO(UUID id, String fullName, String role, String email, String phone) {
+        this.id = id;
+        this.fullName = fullName;
+        this.role = role;
+        this.email = email;
+        this.phone = phone;
+    }
+
+    public UserDTO(com.umdelivery.api.entity.UserEntity user) {
+        this.id = user.getId();
+        this.fullName = user.getFullName();
+        this.role = user.getRole();
+        this.email = user.getEmail();
+        this.phone = user.getPhone();
+    }
+
     public UUID getId() {
         return id;
     }
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 
     public String getEmail() {
@@ -40,20 +67,12 @@ public class UserDto {
         this.email = email;
     }
 
-    public String getName() {
-        return name;
+    public String getPhone() {
+        return phone;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public String getRole() {
-        return role;
-    }
-
-    public void setRole(String role) {
-        this.role = role;
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 
     public UUID getDriverId() {
@@ -72,14 +91,6 @@ public class UserDto {
         this.driverCode = driverCode;
     }
 
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
     public String getVehicleType() {
         return vehicleType;
     }
@@ -94,5 +105,13 @@ public class UserDto {
 
     public void setPlateNumber(String plateNumber) {
         this.plateNumber = plateNumber;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 }

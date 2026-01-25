@@ -1,24 +1,22 @@
 package com.umdelivery.core.ds;
 
-import java.util.Iterator;
-import java.util.NoSuchElementException;
-
 /**
- * Custom doubly-linked list implementation.
- * Used for maintaining all orders in creation order.
- * 
- * Time Complexity:
- * - addLast: O(1) - direct access to tail
- * - addFirst: O(1) - direct access to head
- * - remove: O(n) - need to find the node first
- * - get(index): O(n) - traverse from head
- * - size: O(1) - maintained counter
- * - iterate: O(n) - traverse all nodes
+ * Doubly-linked list for maintaining ordered collections.
  */
-public class MyLinkedList<T> implements Iterable<T> {
+public class MyLinkedList<T> {
     private Node<T> head;
     private Node<T> tail;
     private int size;
+
+    private static class Node<T> {
+        T data;
+        Node<T> prev;
+        Node<T> next;
+
+        Node(T data) {
+            this.data = data;
+        }
+    }
 
     public MyLinkedList() {
         this.head = null;
@@ -26,14 +24,10 @@ public class MyLinkedList<T> implements Iterable<T> {
         this.size = 0;
     }
 
-    /**
-     * Add element to the end of the list.
-     * Time: O(1)
-     */
+    // Add element at end
     public void addLast(T data) {
         Node<T> newNode = new Node<>(data);
         if (tail == null) {
-            // List is empty
             head = tail = newNode;
         } else {
             tail.next = newNode;
@@ -43,10 +37,7 @@ public class MyLinkedList<T> implements Iterable<T> {
         size++;
     }
 
-    /**
-     * Add element to the beginning of the list.
-     * Time: O(1)
-     */
+    // Add element at beginning
     public void addFirst(T data) {
         Node<T> newNode = new Node<>(data);
         if (head == null) {
@@ -59,10 +50,39 @@ public class MyLinkedList<T> implements Iterable<T> {
         size++;
     }
 
-    /**
-     * Remove the first occurrence of the specified element.
-     * Time: O(n) - need to find the element first
-     */
+    // Remove and return first element
+    public T removeFirst() {
+        if (head == null) {
+            return null;
+        }
+        T data = head.data;
+        head = head.next;
+        if (head != null) {
+            head.prev = null;
+        } else {
+            tail = null;
+        }
+        size--;
+        return data;
+    }
+
+    // Remove and return last element
+    public T removeLast() {
+        if (tail == null) {
+            return null;
+        }
+        T data = tail.data;
+        tail = tail.prev;
+        if (tail != null) {
+            tail.next = null;
+        } else {
+            head = null;
+        }
+        size--;
+        return data;
+    }
+
+    // Remove first occurrence of element
     public boolean remove(T data) {
         Node<T> current = head;
         while (current != null) {
@@ -75,17 +95,12 @@ public class MyLinkedList<T> implements Iterable<T> {
         return false;
     }
 
-    /**
-     * Remove a specific node from the list.
-     * Time: O(1) - direct node access
-     */
     private void removeNode(Node<T> node) {
         if (node.prev != null) {
             node.prev.next = node.next;
         } else {
             head = node.next;
         }
-
         if (node.next != null) {
             node.next.prev = node.prev;
         } else {
@@ -94,10 +109,7 @@ public class MyLinkedList<T> implements Iterable<T> {
         size--;
     }
 
-    /**
-     * Get element at specified index.
-     * Time: O(n)
-     */
+    // Get element by index
     public T get(int index) {
         if (index < 0 || index >= size) {
             throw new IndexOutOfBoundsException("Index: " + index + ", Size: " + size);
@@ -109,34 +121,44 @@ public class MyLinkedList<T> implements Iterable<T> {
         return current.data;
     }
 
-    /**
-     * Get the size of the list.
-     * Time: O(1)
-     */
+    // Peek first element without removing
+    public T peekFirst() {
+        return head != null ? head.data : null;
+    }
+
+    // Peek last element without removing
+    public T peekLast() {
+        return tail != null ? tail.data : null;
+    }
+
     public int size() {
         return size;
     }
 
-    /**
-     * Check if list is empty.
-     * Time: O(1)
-     */
     public boolean isEmpty() {
         return size == 0;
     }
 
-    /**
-     * Clear all elements.
-     * Time: O(1)
-     */
     public void clear() {
         head = tail = null;
         size = 0;
     }
 
-    @Override
-    public Iterator<T> iterator() {
-        return new Iterator<T>() {
+    // Check if element exists
+    public boolean contains(T data) {
+        Node<T> current = head;
+        while (current != null) {
+            if (current.data.equals(data)) {
+                return true;
+            }
+            current = current.next;
+        }
+        return false;
+    }
+
+    // Iterator for traversal
+    public MyIterator<T> iterator() {
+        return new MyIterator<T>() {
             private Node<T> current = head;
 
             @Override
@@ -147,12 +169,27 @@ public class MyLinkedList<T> implements Iterable<T> {
             @Override
             public T next() {
                 if (!hasNext()) {
-                    throw new NoSuchElementException();
+                    throw new IllegalStateException("No more elements");
                 }
                 T data = current.data;
                 current = current.next;
                 return data;
             }
         };
+    }
+
+    // Convert to array for boundary conversion
+    @SuppressWarnings("unchecked")
+    public T[] toArray(T[] array) {
+        if (array.length < size) {
+            array = (T[]) java.lang.reflect.Array.newInstance(
+                    array.getClass().getComponentType(), size);
+        }
+        Node<T> current = head;
+        for (int i = 0; i < size; i++) {
+            array[i] = current.data;
+            current = current.next;
+        }
+        return array;
     }
 }

@@ -4,6 +4,7 @@ import com.umdelivery.core.graph.*;
 import com.umdelivery.core.model.*;
 import com.umdelivery.core.store.*;
 import com.umdelivery.core.ds.MyLinkedList;
+import com.umdelivery.core.ds.MyIterator;
 
 /**
  * Service for dispatching orders to drivers.
@@ -176,7 +177,9 @@ public class DispatchService {
         Driver bestDriver = null;
         int minDistance = Integer.MAX_VALUE;
 
-        for (Driver driver : availableDrivers) {
+        MyIterator<Driver> it = availableDrivers.iterator();
+        while (it.hasNext()) {
+            Driver driver = it.next();
             // Find distance from Driver -> Pickup
             String loc = driver.getCurrentLocationNode();
             if (loc == null)

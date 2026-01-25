@@ -114,9 +114,6 @@ public class AuthService {
 
     private void createDriverProfile(UserEntity user, RegisterRequest request) {
         DriverEntity driver = new DriverEntity();
-        driver.setName(user.getFullName());
-        driver.setEmail(user.getEmail());
-        driver.setPhone(user.getPhone());
         driver.setUser(user);
 
         // Generate a unique driver code
@@ -127,7 +124,8 @@ public class AuthService {
         // Defaults
         driver.setStatus("offline");
         driver.setAccountStatus("pending");
-        driver.setPassword(request.getPassword()); // Legacy field
+
+        // Legacy fields delegated to UserEntity, no need to set here.
 
         driverRepository.save(driver);
     }
@@ -191,7 +189,7 @@ public class AuthService {
 
         var token = jwtService.generateToken(user);
 
-        com.umdelivery.api.dto.UserDto userDto = new com.umdelivery.api.dto.UserDto(user);
+        com.umdelivery.api.dto.UserDTO userDto = new com.umdelivery.api.dto.UserDTO(user);
 
         // If currently acting as Driver, populate driver details
         if ("DRIVER".equalsIgnoreCase(user.getRole())) {
