@@ -52,4 +52,54 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
     // Analytics: Activity by Hour
     @Query(value = "SELECT EXTRACT(HOUR FROM created_at) as hour, COUNT(*) as cnt FROM orders WHERE created_at >= NOW() - INTERVAL '24 hours' GROUP BY EXTRACT(HOUR FROM created_at) ORDER BY hour", nativeQuery = true)
     List<Object[]> getHourlyActivityStats();
+
+    // ==========================================
+    // PAGINATION SUPPORT
+    // ==========================================
+
+    /**
+     * Count total orders with optional status filter (for Admin).
+     */
+    @Query("SELECT COUNT(o) FROM OrderEntity o WHERE (:status IS NULL OR o.status = :status)")
+    long countByStatusFilter(@Param("status") String status);
+
+    /**
+     * Paginated query for all orders (Admin use).
+     * Uses native SQL for LIMIT/OFFSET since we avoid Spring Data Pageable.
+     */
+    @Query(value = "SELECT o.* FROM orders o " +
+            "LEFT JOIN locations pl ON o.pickup_location_id = pl.id " +
+            "LEFT JOIN locations dl ON o.delivery_location_id = dl.id " +
+            "LEFT JOIN drivers d ON o.assigned_driver_id = d.id " +
+            "WHERE (:status IS NULL OR o.status = :status) " +
+            "ORDER BY o.priority ASC, o.created_at DESC " +
+            "LIMIT :limit OFFSET :offset", nativeQuery = true)
+    List<OrderEntity> findAllPaginated(
+            @Param("status") String status,
+            @Param("limit") int limit,
+            @Param("offset") int offset);
+
+    /**
+     * Count orders for a specific user (sender or assigned driver).
+     */
+    @Query("SELECT COUNT(o) FROM OrderEntity o WHERE " +
+            "(o.sender.id = :userId OR (o.assignedDriver IS NOT NULL AND o.assignedDriver.user.id = :userId)) " +
+            "AND (:status IS NULL OR o.status = :status)")
+    long countByUserAndStatus(@Param("userId") UUID userId, @Param("status") String status);
+
+    /**
+     * Paginated query for user's own orders.
+     */
+    @Query(value = "SELECT o.* FROM orders o " +
+            "LEFT JOIN users u ON o.sender_id = u.id " +
+            "LEFT JOIN drivers d ON o.assigned_driver_id = d.id " +
+            "WHERE (o.sender_id = :userId OR d.user_id = :userId) " +
+            "AND (:status IS NULL OR o.status = :status) " +
+            "ORDER BY o.created_at DESC " +
+            "LIMIT :limit OFFSET :offset", nativeQuery = true)
+    List<OrderEntity> findByUserPaginated(
+            @Param("userId") UUID userId,
+            @Param("status") String status,
+            @Param("limit") int limit,
+            @Param("offset") int offset);
 }

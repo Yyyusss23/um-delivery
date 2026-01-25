@@ -2,10 +2,8 @@ package com.umdelivery.api.controller;
 
 import com.umdelivery.api.entity.LocationEntity;
 import com.umdelivery.api.entity.OrderEntity;
-import com.umdelivery.api.entity.RatingEntity;
 import com.umdelivery.api.repository.LocationRepository;
 import com.umdelivery.api.repository.OrderRepository;
-import com.umdelivery.api.repository.RatingRepository;
 import com.umdelivery.api.service.PersistenceService;
 import com.umdelivery.core.graph.PathResult;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +25,6 @@ public class OrderController {
     private final OrderRepository orderRepository;
     private final LocationRepository locationRepository;
     private final PersistenceService persistenceService;
-    private final RatingRepository ratingRepository;
     private final com.umdelivery.api.service.BidService bidService;
 
     private final com.umdelivery.api.repository.UserRepository userRepository;
@@ -38,9 +35,7 @@ public class OrderController {
     public OrderController(OrderRepository orderRepository,
             LocationRepository locationRepository,
             PersistenceService persistenceService,
-            RatingRepository ratingRepository,
             com.umdelivery.api.service.BidService bidService,
-
             com.umdelivery.api.repository.UserRepository userRepository,
             org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate,
             com.umdelivery.api.service.CurrentUserService currentUserService,
@@ -48,9 +43,7 @@ public class OrderController {
         this.orderRepository = orderRepository;
         this.locationRepository = locationRepository;
         this.persistenceService = persistenceService;
-        this.ratingRepository = ratingRepository;
         this.bidService = bidService;
-
         this.userRepository = userRepository;
         this.messagingTemplate = messagingTemplate;
         this.currentUserService = currentUserService;
@@ -60,52 +53,61 @@ public class OrderController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllOrders(
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) String driverId) {
+            @RequestParam(required = false) String driverId,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "10") int pageSize) {
 
+        // Validate pagination params
+        if (page < 0)
+            page = 0;
+        if (pageSize < 1)
+            pageSize = 10;
+        if (pageSize > 100)
+            pageSize = 100; // Cap at 100 to prevent abuse
+
+        int offset = page * pageSize;
         List<OrderEntity> orders;
+        long total;
         boolean isAdmin = currentUserService.isAdmin();
 
         if (isAdmin) {
-            // Admin can see everything or filter anything
+            // Admin can see everything or filter
             if (driverId != null && !driverId.isEmpty()) {
                 try {
                     orders = orderRepository.findByAssignedDriverIdWithRelations(UUID.fromString(driverId));
+                    total = orders.size(); // Driver-specific query, return all
                 } catch (IllegalArgumentException e) {
                     return ResponseEntity.badRequest().body(Map.of("error", "Invalid driverId"));
                 }
-            } else if (status != null && !status.isEmpty()) {
-                orders = orderRepository.findByStatusOrderByPriorityAscOrderTimeAsc(status);
             } else {
-                orders = orderRepository.findAllWithRelations();
+                // Use paginated query for admin
+                orders = orderRepository.findAllPaginated(status, pageSize, offset);
+                total = orderRepository.countByStatusFilter(status);
             }
         } else {
-            // Regular User (Sender or Driver)
-            // MUST ONLY see their own orders or orders assigned to them
+            // Regular User (Sender or Driver) - MUST ONLY see their own orders
             com.umdelivery.api.entity.UserEntity currentUser = currentUserService.getCurrentUser()
                     .orElseThrow(() -> new IllegalStateException("User not authenticated"));
 
-            // Use the specific repository method that handles ownership or assignment
-            orders = orderRepository.findBySenderIdOrAssignedToUserWithRelations(currentUser.getId());
-
-            // Client-side filtering simulation if status provided (since we fetched scoped
-            // list)
-            if (status != null && !status.isEmpty()) {
-                List<OrderEntity> filtered = new ArrayList<>();
-                for (OrderEntity o : orders) {
-                    // Check status match
-                    if (status.equalsIgnoreCase(o.getStatus())) {
-                        filtered.add(o);
-                    }
-                }
-                orders = filtered;
-            }
+            // Use paginated user-specific query
+            orders = orderRepository.findByUserPaginated(currentUser.getId(), status, pageSize, offset);
+            total = orderRepository.countByUserAndStatus(currentUser.getId(), status);
         }
 
+        // Build response
         List<Map<String, Object>> result = new ArrayList<>();
         for (OrderEntity o : orders) {
             result.add(orderToMap(o));
         }
-        return ResponseEntity.ok(Map.of("orders", result));
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("orders", result);
+        response.put("total", total);
+        response.put("page", page);
+        response.put("pageSize", pageSize);
+        response.put("totalPages", (int) Math.ceil((double) total / pageSize));
+
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{id}")
@@ -710,102 +712,5 @@ public class OrderController {
         return map;
     }
 
-    // ==========================================
-    // RATING ENDPOINTS
-    // ==========================================
-
-    /**
-     * POST /orders/{id}/rate - Submit a rating for an order
-     * Body: { raterType: "sender"|"driver", rating: 1-5, comment?: string }
-     */
-    @PostMapping("/{id}/rate")
-    public ResponseEntity<Map<String, Object>> rateOrder(
-            @PathVariable("id") UUID id,
-            @RequestBody Map<String, Object> request) {
-
-        String raterType = (String) request.get("raterType");
-        Integer rating = request.get("rating") instanceof Number
-                ? ((Number) request.get("rating")).intValue()
-                : null;
-        String comment = (String) request.get("comment");
-
-        // Validation
-        if (raterType == null || (!raterType.equals("sender") && !raterType.equals("driver"))) {
-            return ResponseEntity.badRequest().body(Map.of("error", "raterType must be 'sender' or 'driver'"));
-        }
-        if (rating == null || rating < 1 || rating > 5) {
-            return ResponseEntity.badRequest().body(Map.of("error", "rating must be between 1 and 5"));
-        }
-
-        // Find order
-        Optional<OrderEntity> orderOpt = orderRepository.findById(id);
-        if (orderOpt.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("error", "Order not found"));
-        }
-        OrderEntity order = orderOpt.get();
-
-        // Must be delivered to rate
-        if (!"delivered".equalsIgnoreCase(order.getStatus())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Order must be delivered before rating"));
-        }
-
-        // Check if already rated
-        if (ratingRepository.existsByOrderAndRaterType(order, raterType)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Order already rated by " + raterType));
-        }
-
-        // Create rating
-        RatingEntity ratingEntity = new RatingEntity();
-        ratingEntity.setOrder(order);
-        ratingEntity.setRaterType(raterType);
-        ratingEntity.setRating(rating);
-        ratingEntity.setComment(comment);
-        ratingRepository.save(ratingEntity);
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("success", true);
-        response.put("message", "Rating submitted successfully");
-        response.put("rating", Map.of(
-                "id", ratingEntity.getId(),
-                "raterType", raterType,
-                "rating", rating,
-                "comment", comment != null ? comment : ""));
-
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * GET /orders/{id}/ratings - Get all ratings for an order
-     */
-    @GetMapping("/{id}/ratings")
-    public ResponseEntity<Map<String, Object>> getOrderRatings(@PathVariable("id") UUID id) {
-        Optional<OrderEntity> orderOpt = orderRepository.findById(id);
-        if (orderOpt.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("error", "Order not found"));
-        }
-
-        List<RatingEntity> ratings = ratingRepository.findByOrderId(id);
-
-        List<Map<String, Object>> ratingsList = new ArrayList<>();
-        for (RatingEntity r : ratings) {
-            Map<String, Object> rMap = new LinkedHashMap<>();
-            rMap.put("id", r.getId());
-            rMap.put("raterType", r.getRaterType());
-            rMap.put("rating", r.getRating());
-            rMap.put("comment", r.getComment());
-            rMap.put("createdAt", r.getCreatedAt());
-            ratingsList.add(rMap);
-        }
-
-        // Also check what ratings are missing
-        boolean senderRated = ratings.stream().anyMatch(r -> "sender".equals(r.getRaterType()));
-        boolean driverRated = ratings.stream().anyMatch(r -> "driver".equals(r.getRaterType()));
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("ratings", ratingsList);
-        response.put("senderRated", senderRated);
-        response.put("driverRated", driverRated);
-
-        return ResponseEntity.ok(response);
-    }
+    // Rating endpoints moved to RatingController for better separation of concerns
 }
