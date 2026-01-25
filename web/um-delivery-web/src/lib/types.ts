@@ -98,6 +98,8 @@ export interface Driver {
     vehicleType?: string; // New
     maxCapacity?: number; // New
     currentLoad?: number; // New
+    vehiclePhotoUrl?: string; // New
+    vehiclePapers?: string; // New
     email?: string;
     phone?: string;
     status: DriverStatus;
