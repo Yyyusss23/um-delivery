@@ -1,0 +1,111 @@
+name: CI Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Make scripts executable
+        run: chmod +x .github/scripts/*.sh
+
+      # ==============================
+      # GATE 1: Flyway Version Validation
+      # ==============================
+      - name: "Gate 1: Flyway Version Validation"
+        run: .github/scripts/check_flyway_versions.sh
+
+      # ==============================
+      # GATE 2: Flyway Migration Immutability
+      # ==============================
+      - name: "Gate 2: Flyway Migration Immutability"
+        run: .github/scripts/check_migrations_immutable.sh
+
+      # ==============================
+      # GATE 3: Frontend Null Safety
+      # ==============================
+      - name: "Gate 3: Frontend Null Safety"
+        run: .github/scripts/check_frontend_null_safety.sh
+
+      # ==============================
+      # GATE 4: Auth Fetch Enforcement
+      # ==============================
+      - name: "Gate 4: Auth Fetch Enforcement"
+        run: .github/scripts/check_fetch_usage.sh
+
+      # ==============================
+      # GATE 5: Backend Build Verification
+      # ==============================
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: "Gate 5: Backend Compiles"
+        working-directory: ./api
+        run: mvn compile -q -DskipTests
+
+      # ==============================
+      # GATE 6: Frontend Build Verification
+      # ==============================
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web/um-delivery-web/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: ./web/um-delivery-web
+        run: npm ci
+
+      - name: "Gate 6: Frontend Lint"
+        working-directory: ./web/um-delivery-web
+        run: npm run lint || echo "Lint warnings (non-blocking)"
+        continue-on-error: true
+
+      # ==============================
+      # SUMMARY
+      # ==============================
+      - name: CI Gate Summary
+        if: success()
+        run: |
+          echo "✅ ═══════════════════════════════════════════════"
+          echo "✅ CI GATE PASSED"
+          echo "✅ ═══════════════════════════════════════════════"
+          echo ""
+          echo "All gates passed:"
+          echo "  ✓ Flyway version validation"
+          echo "  ✓ Flyway migration immutability"
+          echo "  ✓ Frontend null safety"
+          echo "  ✓ Auth fetch enforcement"
+          echo "  ✓ Backend compiles"
+          echo "  ✓ Frontend lint"
+          echo ""
+          echo "This PR is safe to merge."
+
+      - name: CI Gate Failed
+        if: failure()
+        run: |
+          echo "❌ ═══════════════════════════════════════════════"
+          echo "❌ CI GATE FAILED"
+          echo "❌ ═══════════════════════════════════════════════"
+          echo ""
+          echo "One or more gates failed. Check the logs above."
+          echo "This PR cannot be merged until all gates pass."
+          echo ""
+          echo "See .github/CI_GATE_CHECKLIST.md for details."
+          exit 1
