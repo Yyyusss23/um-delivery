@@ -373,18 +373,12 @@ public class DriverController {
         dto.setOrderTime(entity.getOrderTime());
 
         if (entity.getPickupLocation() != null) {
-            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
-            loc.setId(entity.getPickupLocation().getId());
-            loc.setName(entity.getPickupLocation().getName());
-            loc.setCode(entity.getPickupLocation().getCode());
-            dto.setPickupLocation(loc);
+            dto.setPickupLocation(entity.getPickupLocation().getName());
+            dto.setPickupLocationCode(entity.getPickupLocation().getCode());
         }
         if (entity.getDeliveryLocation() != null) {
-            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
-            loc.setId(entity.getDeliveryLocation().getId());
-            loc.setName(entity.getDeliveryLocation().getName());
-            loc.setCode(entity.getDeliveryLocation().getCode());
-            dto.setDeliveryLocation(loc);
+            dto.setDeliveryLocation(entity.getDeliveryLocation().getName());
+            dto.setDeliveryLocationCode(entity.getDeliveryLocation().getCode());
         }
         return dto;
     }

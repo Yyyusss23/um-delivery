@@ -496,23 +496,13 @@ public class OrderController {
         dto.setUpdatedAt(entity.getUpdatedAt());
 
         if (entity.getPickupLocation() != null) {
-            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
-            loc.setId(entity.getPickupLocation().getId());
-            loc.setName(entity.getPickupLocation().getName());
-            loc.setCode(entity.getPickupLocation().getCode());
-            loc.setLatitude(entity.getPickupLocation().getLatitude());
-            loc.setLongitude(entity.getPickupLocation().getLongitude());
-            dto.setPickupLocation(loc);
+            dto.setPickupLocation(entity.getPickupLocation().getName());
+            dto.setPickupLocationCode(entity.getPickupLocation().getCode());
         }
 
         if (entity.getDeliveryLocation() != null) {
-            com.umdelivery.api.dto.LocationDTO loc = new com.umdelivery.api.dto.LocationDTO();
-            loc.setId(entity.getDeliveryLocation().getId());
-            loc.setName(entity.getDeliveryLocation().getName());
-            loc.setCode(entity.getDeliveryLocation().getCode());
-            loc.setLatitude(entity.getDeliveryLocation().getLatitude());
-            loc.setLongitude(entity.getDeliveryLocation().getLongitude());
-            dto.setDeliveryLocation(loc);
+            dto.setDeliveryLocation(entity.getDeliveryLocation().getName());
+            dto.setDeliveryLocationCode(entity.getDeliveryLocation().getCode());
         }
 
         if (entity.getAssignedDriver() != null) {

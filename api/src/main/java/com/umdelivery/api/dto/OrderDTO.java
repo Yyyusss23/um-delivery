@@ -7,8 +7,10 @@ public class OrderDTO {
     private UUID id;
     private String orderCode;
     private String studentName;
-    private LocationDTO pickupLocation;
-    private LocationDTO deliveryLocation;
+    private String pickupLocation;
+    private String pickupLocationCode;
+    private String deliveryLocation;
+    private String deliveryLocationCode;
     private Integer priority;
     private String description;
     private Boolean requiresCare;
@@ -46,20 +48,36 @@ public class OrderDTO {
         this.studentName = studentName;
     }
 
-    public LocationDTO getPickupLocation() {
+    public String getPickupLocation() {
         return pickupLocation;
     }
 
-    public void setPickupLocation(LocationDTO pickupLocation) {
+    public void setPickupLocation(String pickupLocation) {
         this.pickupLocation = pickupLocation;
     }
 
-    public LocationDTO getDeliveryLocation() {
+    public String getPickupLocationCode() {
+        return pickupLocationCode;
+    }
+
+    public void setPickupLocationCode(String pickupLocationCode) {
+        this.pickupLocationCode = pickupLocationCode;
+    }
+
+    public String getDeliveryLocation() {
         return deliveryLocation;
     }
 
-    public void setDeliveryLocation(LocationDTO deliveryLocation) {
+    public void setDeliveryLocation(String deliveryLocation) {
         this.deliveryLocation = deliveryLocation;
+    }
+
+    public String getDeliveryLocationCode() {
+        return deliveryLocationCode;
+    }
+
+    public void setDeliveryLocationCode(String deliveryLocationCode) {
+        this.deliveryLocationCode = deliveryLocationCode;
     }
 
     public Integer getPriority() {
