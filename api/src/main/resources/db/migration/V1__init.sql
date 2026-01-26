@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS routes (
 -- ON routes (LEAST(from_location_id, to_location_id), GREATEST(from_location_id, to_location_id));
 
 -- ============================================
--- DRIVERS: Delivery drivers
+-- DRIVERS: Delivery drivers (formerly riders)
 -- ============================================
 CREATE TABLE IF NOT EXISTS drivers (
     id UUID PRIMARY KEY,
