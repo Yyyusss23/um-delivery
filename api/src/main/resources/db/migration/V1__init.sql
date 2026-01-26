@@ -39,6 +39,16 @@ CREATE TABLE IF NOT EXISTS drivers (
     name TEXT NOT NULL,
     current_location_id UUID REFERENCES locations(id),
     status TEXT DEFAULT 'available' CHECK (status IN ('available', 'delivering', 'offline')),
+    -- Additional columns to match Entity and allow seeding
+    account_status TEXT DEFAULT 'pending' NOT NULL,
+    plate_number TEXT,
+    vehicle_type TEXT,
+    max_capacity INT DEFAULT 1,
+    current_load INT DEFAULT 0,
+    vehicle_papers TEXT,
+    vehicle_photo_url TEXT,
+    has_carrier_bag BOOLEAN DEFAULT false,
+    rider_id WARNING_See_V12_for_constraint TEXT, -- Placeholder to avoid V3 failure, V12 adds constraints usually but we need column here for Fresh DB V3
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
 );
 

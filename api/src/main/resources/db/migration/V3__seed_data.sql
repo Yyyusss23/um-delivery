@@ -48,13 +48,15 @@ ON CONFLICT DO NOTHING;
 -- ============================================
 -- 3. DRIVERS (5 delivery drivers)
 -- ============================================
-INSERT INTO drivers (id, driver_code, name, current_location_id, status) VALUES
-    ('c1111111-1111-1111-1111-111111111111', 'DR-001', 'Ali Rahman', 'a7777777-7777-7777-7777-777777777777', 'available'),
-    ('c2222222-2222-2222-2222-222222222222', 'DR-002', 'Sarah Lee', 'a8888888-8888-8888-8888-888888888888', 'available'),
-    ('c3333333-3333-3333-3333-333333333333', 'DR-003', 'Ahmad Faiz', 'a4444444-4444-4444-4444-444444444444', 'available'),
-    ('c4444444-4444-4444-4444-444444444444', 'DR-004', 'Nurul Aina', 'a1111111-1111-1111-1111-111111111111', 'delivering'),
-    ('c5555555-5555-5555-5555-555555555555', 'DR-005', 'Wei Ming', 'a2222222-2222-2222-2222-222222222222', 'offline')
-ON CONFLICT (driver_code) DO NOTHING;
+INSERT INTO drivers (id, driver_code, name, current_location_id, status, account_status, max_capacity, current_load, rider_id) VALUES
+    ('c1111111-1111-1111-1111-111111111111', 'DR-001', 'Ali Rahman', 'a7777777-7777-7777-7777-777777777777', 'available',  'active', 5, 0, 'R-00001'),
+    ('c2222222-2222-2222-2222-222222222222', 'DR-002', 'Sarah Lee', 'a8888888-8888-8888-8888-888888888888', 'available',  'active', 5, 0, 'R-00002'),
+    ('c3333333-3333-3333-3333-333333333333', 'DR-003', 'Ahmad Faiz', 'a4444444-4444-4444-4444-444444444444', 'available',  'active', 5, 0, 'R-00003'),
+    ('c4444444-4444-4444-4444-444444444444', 'DR-004', 'Nurul Aina', 'a1111111-1111-1111-1111-111111111111', 'delivering', 'active', 5, 1, 'R-00004'),
+    ('c5555555-5555-5555-5555-555555555555', 'DR-005', 'Wei Ming', 'a2222222-2222-2222-2222-222222222222', 'offline',    'offline', 5, 0, 'R-00005')
+ON CONFLICT (driver_code) DO UPDATE SET
+    account_status = EXCLUDED.account_status,
+    rider_id = EXCLUDED.rider_id;
 
 -- ============================================
 -- 4. SAMPLE ORDERS (various statuses for demo)
