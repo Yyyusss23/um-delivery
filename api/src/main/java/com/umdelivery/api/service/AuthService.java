@@ -125,7 +125,10 @@ public class AuthService {
         driver.setStatus("offline");
         driver.setAccountStatus("pending");
 
-        // Legacy fields delegated to UserEntity, no need to set here.
+        // Required fields from user profile
+        driver.setName(user.getFullName());
+        driver.setEmail(user.getEmail());
+        driver.setPhone(user.getPhone());
 
         driverRepository.save(driver);
     }
