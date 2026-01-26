@@ -179,7 +179,7 @@ export default function OrderDetailPage() {
                                 <div className="flex items-center gap-4">
                                     <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                                         <span className="text-lg font-semibold text-blue-600">
-                                            {order.assignedDriver.charAt(0)}
+                                            {order.assignedDriver?.charAt(0) || '?'}
                                         </span>
                                     </div>
                                     <div>
