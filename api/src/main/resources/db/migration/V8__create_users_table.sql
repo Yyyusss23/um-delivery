@@ -39,6 +39,7 @@ BEGIN
                 phone, 
                 created_at
             FROM drivers
+            WHERE email IS NOT NULL
             ON CONFLICT (email) DO NOTHING
         ';
 
@@ -47,7 +48,7 @@ BEGIN
             UPDATE drivers d
             SET user_id = u.id
             FROM users u
-            WHERE d.email = u.email
+            WHERE d.email = u.email AND d.email IS NOT NULL
         ';
         
     END IF;
