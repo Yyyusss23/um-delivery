@@ -506,17 +506,7 @@ public class OrderController {
         }
 
         if (entity.getAssignedDriver() != null) {
-            com.umdelivery.api.dto.DriverDTO driver = new com.umdelivery.api.dto.DriverDTO();
-            driver.setId(entity.getAssignedDriver().getId());
-            driver.setDriverCode(entity.getAssignedDriver().getDriverCode());
-            driver.setName(entity.getAssignedDriver().getName());
-            driver.setStatus(entity.getAssignedDriver().getStatus());
-            // Avoid lazy loading current location unless necessary. Order list view usually
-            // just needs driver name/code.
-            // If we fetch driver, we fetched it with JOIN FETCH o.assignedDriver.
-            // But we did not fetch d.currentLocation. So leaving it null is safe and
-            // correct.
-            dto.setAssignedDriver(driver);
+            dto.setAssignedDriver(entity.getAssignedDriver().getDriverCode());
         }
 
         return dto;

@@ -16,7 +16,7 @@ public class OrderDTO {
     private Boolean requiresCare;
     private Double offerPrice;
     private String status;
-    private DriverDTO assignedDriver;
+    private String assignedDriver;
     private Long orderTime;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
@@ -120,11 +120,11 @@ public class OrderDTO {
         this.status = status;
     }
 
-    public DriverDTO getAssignedDriver() {
+    public String getAssignedDriver() {
         return assignedDriver;
     }
 
-    public void setAssignedDriver(DriverDTO assignedDriver) {
+    public void setAssignedDriver(String assignedDriver) {
         this.assignedDriver = assignedDriver;
     }
 
