@@ -46,20 +46,20 @@ INSERT INTO routes (id, from_location_id, to_location_id, distance_m) VALUES
 ON CONFLICT DO NOTHING;
 
 -- ============================================
--- 3. RIDERS (5 delivery riders)
+-- 3. DRIVERS (5 delivery drivers)
 -- ============================================
-INSERT INTO riders (id, rider_code, name, current_location_id, status) VALUES
-    ('c1111111-1111-1111-1111-111111111111', 'RD-001', 'Ali Rahman', 'a7777777-7777-7777-7777-777777777777', 'available'),
-    ('c2222222-2222-2222-2222-222222222222', 'RD-002', 'Sarah Lee', 'a8888888-8888-8888-8888-888888888888', 'available'),
-    ('c3333333-3333-3333-3333-333333333333', 'RD-003', 'Ahmad Faiz', 'a4444444-4444-4444-4444-444444444444', 'available'),
-    ('c4444444-4444-4444-4444-444444444444', 'RD-004', 'Nurul Aina', 'a1111111-1111-1111-1111-111111111111', 'delivering'),
-    ('c5555555-5555-5555-5555-555555555555', 'RD-005', 'Wei Ming', 'a2222222-2222-2222-2222-222222222222', 'offline')
-ON CONFLICT (rider_code) DO NOTHING;
+INSERT INTO drivers (id, driver_code, name, current_location_id, status) VALUES
+    ('c1111111-1111-1111-1111-111111111111', 'DR-001', 'Ali Rahman', 'a7777777-7777-7777-7777-777777777777', 'available'),
+    ('c2222222-2222-2222-2222-222222222222', 'DR-002', 'Sarah Lee', 'a8888888-8888-8888-8888-888888888888', 'available'),
+    ('c3333333-3333-3333-3333-333333333333', 'DR-003', 'Ahmad Faiz', 'a4444444-4444-4444-4444-444444444444', 'available'),
+    ('c4444444-4444-4444-4444-444444444444', 'DR-004', 'Nurul Aina', 'a1111111-1111-1111-1111-111111111111', 'delivering'),
+    ('c5555555-5555-5555-5555-555555555555', 'DR-005', 'Wei Ming', 'a2222222-2222-2222-2222-222222222222', 'offline')
+ON CONFLICT (driver_code) DO NOTHING;
 
 -- ============================================
 -- 4. SAMPLE ORDERS (various statuses for demo)
 -- ============================================
-INSERT INTO orders (id, order_code, student_name, pickup_location_id, delivery_location_id, priority, status, assigned_rider_id, order_time) VALUES
+INSERT INTO orders (id, order_code, student_name, pickup_location_id, delivery_location_id, priority, status, assigned_driver_id, order_time) VALUES
     -- Pending orders (ready to dispatch)
     ('d1111111-1111-1111-1111-111111111111', 'ORD-001', 'Alice Tan', 'a1111111-1111-1111-1111-111111111111', 'a5555555-5555-5555-5555-555555555555', 1, 'pending', NULL, EXTRACT(EPOCH FROM NOW() - INTERVAL '15 minutes') * 1000),
     ('d2222222-2222-2222-2222-222222222222', 'ORD-002', 'Bob Chen', 'a2222222-2222-2222-2222-222222222222', 'a6666666-6666-6666-6666-666666666666', 2, 'pending', NULL, EXTRACT(EPOCH FROM NOW() - INTERVAL '10 minutes') * 1000),
@@ -79,7 +79,7 @@ ON CONFLICT (order_code) DO NOTHING;
 -- ============================================
 -- 5. DISPATCH EVENTS (for completed orders)
 -- ============================================
-INSERT INTO dispatch_events (id, order_id, rider_id, event_type, path_json, total_distance_m) VALUES
+INSERT INTO dispatch_events (id, order_id, driver_id, event_type, path_json, total_distance_m) VALUES
     ('e1111111-1111-1111-1111-111111111111', 'd6666666-6666-6666-6666-666666666666', 'c1111111-1111-1111-1111-111111111111', 'completed', '["MAMAK","SC","LIB","KK5"]', 900),
     ('e2222222-2222-2222-2222-222222222222', 'd7777777-7777-7777-7777-777777777777', 'c2222222-2222-2222-2222-222222222222', 'completed', '["CAF-A","LIB","FC"]', 650),
     ('e3333333-3333-3333-3333-333333333333', 'd8888888-8888-8888-8888-888888888888', 'c3333333-3333-3333-3333-333333333333', 'completed', '["CAF-B","KK5","KK12"]', 580)

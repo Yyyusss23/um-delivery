@@ -28,11 +28,11 @@ CREATE TABLE routes (
 -- ON routes (LEAST(from_location_id, to_location_id), GREATEST(from_location_id, to_location_id));
 
 -- ============================================
--- RIDERS: Delivery riders
+-- DRIVERS: Delivery drivers (formerly riders)
 -- ============================================
-CREATE TABLE riders (
+CREATE TABLE drivers (
     id UUID PRIMARY KEY,
-    rider_code TEXT UNIQUE NOT NULL,
+    driver_code TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     current_location_id UUID REFERENCES locations(id),
     status TEXT DEFAULT 'available' CHECK (status IN ('available', 'delivering', 'offline')),
@@ -50,7 +50,7 @@ CREATE TABLE orders (
     delivery_location_id UUID NOT NULL REFERENCES locations(id),
     priority INT DEFAULT 2 CHECK (priority IN (1, 2)),
     status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'assigned', 'delivering', 'delivered', 'cancelled')),
-    assigned_rider_id UUID REFERENCES riders(id),
+    assigned_driver_id UUID REFERENCES drivers(id),
     order_time BIGINT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
@@ -62,7 +62,7 @@ CREATE TABLE orders (
 CREATE TABLE dispatch_events (
     id UUID PRIMARY KEY,
     order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    rider_id UUID NOT NULL REFERENCES riders(id),
+    driver_id UUID NOT NULL REFERENCES drivers(id),
     event_type TEXT NOT NULL CHECK (event_type IN ('assigned', 'completed', 'cancelled')),
     path_json JSON,
     total_distance_m INT,
@@ -72,5 +72,5 @@ CREATE TABLE dispatch_events (
 -- Indexes for common queries
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_priority ON orders(priority);
-CREATE INDEX idx_riders_status ON riders(status);
+CREATE INDEX idx_drivers_status ON drivers(status);
 CREATE INDEX idx_dispatch_events_order ON dispatch_events(order_id);
