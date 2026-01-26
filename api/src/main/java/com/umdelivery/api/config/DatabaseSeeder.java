@@ -29,17 +29,20 @@ public class DatabaseSeeder {
 
         @Bean
         public CommandLineRunner initDatabase(UserRepository userRepository, LocationRepository locationRepository,
+                        com.umdelivery.api.repository.DriverRepository driverRepository,
                         PasswordEncoder passwordEncoder) {
                 return args -> {
                         // Seed Admin User
-                        seedAdminUser(userRepository, passwordEncoder);
+                        seedAdminUser(userRepository, driverRepository, passwordEncoder);
 
                         // Seed minimal static locations (for dev/demo)
                         seedMinimalLocations(locationRepository);
                 };
         }
 
-        private void seedAdminUser(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        private void seedAdminUser(UserRepository userRepository,
+                        com.umdelivery.api.repository.DriverRepository driverRepository,
+                        PasswordEncoder passwordEncoder) {
                 String adminEmail = adminEmailStr;
                 if (userRepository.findByEmail(adminEmail).isPresent()) {
                         logger.info("ADMIN USER EXISTS: " + adminEmail);
@@ -52,7 +55,20 @@ public class DatabaseSeeder {
                 admin.setPasswordHash(passwordEncoder.encode(adminPasswordStr));
                 admin.setRole("ADMIN");
                 userRepository.save(admin);
-                logger.info("ADMIN USER SEEDED: " + adminEmail);
+
+                // Create Driver Profile for Admin (for testing/demo)
+                com.umdelivery.api.entity.DriverEntity driver = new com.umdelivery.api.entity.DriverEntity();
+                driver.setUser(admin);
+                driver.setRiderId("DR-ADMIN");
+                driver.setDriverCode("DR-ADMIN");
+                driver.setName("System Admin Driver");
+                driver.setEmail(adminEmail);
+                driver.setAccountStatus("active");
+                driver.setCurrentLoad(0);
+                driver.setMaxCapacity(5);
+                driverRepository.save(driver);
+
+                logger.info("ADMIN USER & DRIVER PROFILE SEEDED: " + adminEmail);
         }
 
         /**
