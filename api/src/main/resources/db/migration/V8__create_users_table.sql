@@ -25,10 +25,10 @@ BEGIN
   END IF;
 END $$;
 
--- Backfill users and link drivers
+-- 1. Standard Backfill (Email-based)
+-- Only runs if the email column actually exists
 DO $$
 BEGIN
-  -- Only run if legacy email column exists
   IF EXISTS (
     SELECT 1
     FROM information_schema.columns
@@ -36,51 +36,59 @@ BEGIN
       AND table_name = 'drivers'
       AND column_name = 'email'
   ) THEN
+    -- Insert users for drivers with valid email
+    EXECUTE '
+      INSERT INTO users (id, email, password_hash, full_name, role, phone, created_at)
+      SELECT
+        gen_random_uuid(),
+        d.email,
+        ''$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG'', -- password
+        COALESCE(d.name, ''Legacy Driver''),
+        ''DRIVER'',
+        d.phone,
+        d.created_at
+      FROM drivers d
+      WHERE d.email IS NOT NULL AND d.email <> ''''
+      ON CONFLICT (email) DO NOTHING
+    ';
 
-    -- 1) Drivers WITH valid emails
-    INSERT INTO users (id, email, password_hash, full_name, role, phone, created_at)
-    SELECT
-      gen_random_uuid(),
-      d.email,
-      '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG',
-      COALESCE(d.name, 'Legacy Driver'),
-      'DRIVER',
-      d.phone,
-      d.created_at
-    FROM drivers d
-    WHERE d.email IS NOT NULL AND d.email <> ''
-    ON CONFLICT (email) DO NOTHING;
-
-    UPDATE drivers d
-    SET user_id = u.id
-    FROM users u
-    WHERE d.user_id IS NULL
-      AND d.email IS NOT NULL
-      AND d.email <> ''
-      AND u.email = d.email;
-
-    -- 2) Orphan drivers (NULL / empty email)
-    INSERT INTO users (id, email, password_hash, full_name, role, phone, created_at)
-    SELECT
-      gen_random_uuid(),
-      'legacy-orphan-' || d.id::text || '@invalid.local',
-      '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG',
-      COALESCE(d.name, 'Legacy Driver'),
-      'DRIVER',
-      d.phone,
-      d.created_at
-    FROM drivers d
-    WHERE d.user_id IS NULL
-      AND (d.email IS NULL OR d.email = '')
-    ON CONFLICT (email) DO NOTHING;
-
-    UPDATE drivers d
-    SET user_id = u.id
-    FROM users u
-    WHERE d.user_id IS NULL
-      AND u.email = ('legacy-orphan-' || d.id::text || '@invalid.local');
-
+    -- Link drivers to users by email
+    EXECUTE '
+      UPDATE drivers d
+      SET user_id = u.id
+      FROM users u
+      WHERE d.user_id IS NULL
+        AND d.email IS NOT NULL
+        AND d.email <> ''''
+        AND u.email = d.email
+    ';
   END IF;
+END $$;
+
+-- 2. Surrogate Backfill (Orphan Drivers)
+-- runs for ANY driver that still has NULL user_id (whether due to null email or missing email column)
+DO $$
+BEGIN
+  -- Insert surrogate users for orphans
+  INSERT INTO users (id, email, password_hash, full_name, role, phone, created_at)
+  SELECT
+    gen_random_uuid(),
+    'legacy-orphan-' || d.id::text || '@invalid.local',
+    '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG',
+    COALESCE(d.name, 'Legacy Driver'),
+    'DRIVER',
+    d.phone,
+    d.created_at
+  FROM drivers d
+  WHERE d.user_id IS NULL
+  ON CONFLICT (email) DO NOTHING;
+
+  -- Link orphans to surrogate users
+  UPDATE drivers d
+  SET user_id = u.id
+  FROM users u
+  WHERE d.user_id IS NULL
+    AND u.email = ('legacy-orphan-' || d.id::text || '@invalid.local');
 END $$;
 
 -- Enforce NOT NULL with explicit failure count
@@ -101,4 +109,5 @@ BEGIN
   END IF;
 END $$;
 
+-- Create index for email
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
