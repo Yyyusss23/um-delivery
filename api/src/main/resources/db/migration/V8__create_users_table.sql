@@ -16,98 +16,54 @@ ALTER TABLE drivers ADD COLUMN IF NOT EXISTS user_id UUID;
 -- Safely add FK constraint
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'fk_drivers_user'
-  ) THEN
-    ALTER TABLE drivers
-      ADD CONSTRAINT fk_drivers_user
-      FOREIGN KEY (user_id) REFERENCES users(id);
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_drivers_user') THEN
+    ALTER TABLE drivers ADD CONSTRAINT fk_drivers_user FOREIGN KEY (user_id) REFERENCES users(id);
   END IF;
 END $$;
 
--- 1. Standard Backfill (Email-based)
--- Only runs if the email column actually exists
+-- Migrate existing drivers to users table (idempotent & safe if source columns missing)
 DO $$
 BEGIN
-  IF EXISTS (
-    SELECT 1
-    FROM information_schema.columns
-    WHERE table_schema = 'public'
-      AND table_name = 'drivers'
-      AND column_name = 'email'
-  ) THEN
-    -- Insert users for drivers with valid email
-    EXECUTE '
-      INSERT INTO users (id, email, password_hash, full_name, role, phone, created_at)
-      SELECT
-        gen_random_uuid(),
-        d.email,
-        ''$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG'', -- password
-        COALESCE(d.name, ''Legacy Driver''),
-        ''DRIVER'',
-        d.phone,
-        d.created_at
-      FROM drivers d
-      WHERE d.email IS NOT NULL AND d.email <> ''''
-      ON CONFLICT (email) DO NOTHING
-    ';
+    -- Check if 'drivers' table has the legacy 'email' column needed for migration
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='drivers' AND column_name='email') THEN
+        
+        -- 1. Insert drivers into users (Dynamic SQL to avoid compile error if column missing)
+        EXECUTE '
+            INSERT INTO users (id, email, password_hash, full_name, role, phone, created_at)
+            SELECT 
+                gen_random_uuid(), 
+                email, 
+                ''$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG'', -- password
+                name, 
+                ''DRIVER'', 
+                phone, 
+                created_at
+            FROM drivers
+            WHERE email IS NOT NULL
+            ON CONFLICT (email) DO NOTHING
+        ';
 
-    -- Link drivers to users by email
-    EXECUTE '
-      UPDATE drivers d
-      SET user_id = u.id
-      FROM users u
-      WHERE d.user_id IS NULL
-        AND d.email IS NOT NULL
-        AND d.email <> ''''
-        AND u.email = d.email
-    ';
-  END IF;
+        -- 2. Link drivers back to users
+        EXECUTE '
+            UPDATE drivers d
+            SET user_id = u.id
+            FROM users u
+            WHERE d.email = u.email AND d.email IS NOT NULL
+        ';
+        
+    END IF;
 END $$;
 
--- 2. Surrogate Backfill (Orphan Drivers)
--- runs for ANY driver that still has NULL user_id (whether due to null email or missing email column)
+-- Enforce NOT NULL on user_id (only if valid)
 DO $$
 BEGIN
-  -- Insert surrogate users for orphans
-  INSERT INTO users (id, email, password_hash, full_name, role, phone, created_at)
-  SELECT
-    gen_random_uuid(),
-    'legacy-orphan-' || d.id::text || '@invalid.local',
-    '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG',
-    COALESCE(d.name, 'Legacy Driver'),
-    'DRIVER',
-    d.phone,
-    d.created_at
-  FROM drivers d
-  WHERE d.user_id IS NULL
-  ON CONFLICT (email) DO NOTHING;
-
-  -- Link orphans to surrogate users
-  UPDATE drivers d
-  SET user_id = u.id
-  FROM users u
-  WHERE d.user_id IS NULL
-    AND u.email = ('legacy-orphan-' || d.id::text || '@invalid.local');
-END $$;
-
--- Enforce NOT NULL with explicit failure count
-DO $$
-DECLARE
-  null_count INTEGER;
-BEGIN
-  SELECT COUNT(*) INTO null_count
-  FROM drivers
-  WHERE user_id IS NULL;
-
-  IF null_count > 0 THEN
-    RAISE EXCEPTION
-      'Migration V8 failed: % drivers still have NULL user_id after backfill',
-      null_count;
+  -- Fail fast if data is inconsistent
+  IF EXISTS (SELECT 1 FROM drivers WHERE user_id IS NULL) THEN
+      RAISE EXCEPTION 'Migration V8 failed: drivers.user_id contains NULLs; cannot enforce identity unification safely';
   ELSE
-    ALTER TABLE drivers ALTER COLUMN user_id SET NOT NULL;
+      ALTER TABLE drivers ALTER COLUMN user_id SET NOT NULL;
   END IF;
 END $$;
 
--- Create index for email
+-- Create an index on email for fast lookups
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
