@@ -280,12 +280,12 @@ class ApiClient {
     // ==========================================
 
     async getAvailableOrders(): Promise<Order[]> {
-        return this.request<Order[]>('/orders/available');
+        return this.request<Order[]>('/marketplace/available');
     }
 
     async acceptOrder(orderId: string, driverId: string): Promise<{ success: boolean; order: Order }> {
         console.log(`[API] Accepting order ${orderId} with driverId: ${driverId}`);
-        return this.request<{ success: boolean; order: Order }>(`/orders/${orderId}/accept`, {
+        return this.request<{ success: boolean; order: Order }>(`/marketplace/${orderId}/accept`, {
             method: 'POST',
             body: JSON.stringify({ driverId }),
         });
