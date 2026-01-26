@@ -42,14 +42,12 @@ export function AdminSidebar() {
     useEffect(() => {
         const fetchStats = async () => {
             try {
-                // We use the dashboard details endpoint which returns the summary stats
-                const response = await fetch(`${API_BASE_URL}/stats`);
-                if (response.ok) {
-                    const data = await response.json();
-                    setStats(data);
-                }
+                // Use apiClient which includes JWT token
+                const { apiClient } = await import('@/lib/api');
+                const data = await apiClient.getStats();
+                setStats(data as any);
             } catch (e) {
-                // silent fail
+                // silent fail - user may not be admin or not logged in
             }
         };
 
