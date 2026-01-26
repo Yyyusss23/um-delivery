@@ -124,4 +124,11 @@ public class AuthController {
             return ResponseEntity.status(401).build();
         }
     }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout() {
+        // Stateless JWT logout is handled client-side by dropping the token.
+        // We return 200 OK to satisfy the client call.
+        return ResponseEntity.ok().build();
+    }
 }

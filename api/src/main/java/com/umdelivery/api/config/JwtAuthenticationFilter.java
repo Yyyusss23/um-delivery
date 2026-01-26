@@ -38,6 +38,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String userId;
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            logger.info("AUTH_TRACE: No Bearer token present. Header: {}", authHeader != null ? "<masked>" : "null");
             filterChain.doFilter(request, response);
             return;
         }
@@ -47,7 +48,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             userId = jwtService.extractUserId(jwt);
 
             // DEBUG: Log interception (Debug level only)
-            logger.debug("Processing token for user ID: {}", userId);
+            logger.info("AUTH_TRACE: Processing token for user ID: {}", userId);
 
             if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 // Load User by ID (Principal)
@@ -62,15 +63,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     authToken.setDetails(
                             new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
-                    logger.debug("Authenticated user: {} with roles: {}", userDetails.getUsername(),
+                    logger.info("AUTH_TRACE: Authenticated user: {} with roles: {}", userDetails.getUsername(),
                             userDetails.getAuthorities());
                 } else {
-                    logger.warn("Invalid token for user ID: {}", userId);
+                    logger.warn("AUTH_TRACE: Invalid token or user not found for ID: {}", userId);
                 }
             }
         } catch (io.jsonwebtoken.ExpiredJwtException e) {
             logger.warn("EVENT=AUTHN_FAIL reason=EXPIRED path={} method={}", request.getRequestURI(),
                     request.getMethod());
+            // Intentionally not re-throwing to allow default handling/response, but logging
+            // clearly.
         } catch (io.jsonwebtoken.security.SignatureException | io.jsonwebtoken.MalformedJwtException e) {
             logger.warn("EVENT=AUTHN_FAIL reason=INVALID_SIGNATURE path={} method={}", request.getRequestURI(),
                     request.getMethod());
