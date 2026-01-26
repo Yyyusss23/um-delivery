@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * JPA entity for drivers (formerly riders).
+ * JPA entity for drivers.
  */
 @Entity
 @Table(name = "drivers")
@@ -230,8 +230,6 @@ public class DriverEntity { // Removed implements UserDetails
     public void setPendingUpdateJson(String pendingUpdateJson) {
         this.pendingUpdateJson = pendingUpdateJson;
     }
-
-    // RiderId removed
 
     // UserDetails Implementation REMOVED
     // DriverEntity is no longer a Principal. UserEntity is the Principal.

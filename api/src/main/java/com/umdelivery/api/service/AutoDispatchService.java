@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * Background service that automatically dispatches pending orders.
- * Runs periodically to find the best rider for each order.
+ * Runs periodically to find the best driver for each order.
  */
 @Service
 public class AutoDispatchService {
@@ -43,8 +43,8 @@ public class AutoDispatchService {
 
         log.info("Auto-Dispatch: Found {} pending orders. Attempting to assign...", pendingOrders.size());
 
-        // 2. Build core state (Graph, Riders) from DB to get fresh locations
-        // We rebuild this each run to ensure we have latest rider positions
+        // 2. Build core state (Graph, Drivers) from DB to get fresh locations
+        // We rebuild this each run to ensure we have latest driver positions
         DispatchService dispatchService = persistenceService.buildDispatchServiceFromDb();
 
         int assignedCount = 0;
