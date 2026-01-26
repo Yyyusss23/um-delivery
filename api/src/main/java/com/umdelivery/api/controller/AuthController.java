@@ -108,16 +108,15 @@ public class AuthController {
             var userDto = new com.umdelivery.api.dto.UserDTO(user.getId(), user.getFullName(), user.getRole(),
                     user.getEmail(), user.getPhone());
 
-            // Use case-insensitive check for driver role
-            if ("DRIVER".equalsIgnoreCase(user.getRole())) {
-                driverRepository.findByUser_Id(user.getId()).ifPresent(driver -> {
-                    userDto.setDriverId(driver.getId());
-                    userDto.setDriverCode(driver.getDriverCode());
-                    userDto.setVehicleType(driver.getVehicleType());
-                    userDto.setPlateNumber(driver.getPlateNumber());
-                    userDto.setStatus(driver.getStatus());
-                });
-            }
+            // Always attempt to fetch driver info if available (e.g. Admin acting as
+            // driver)
+            driverRepository.findByUser_Id(user.getId()).ifPresent(driver -> {
+                userDto.setDriverId(driver.getId());
+                userDto.setDriverCode(driver.getDriverCode());
+                userDto.setVehicleType(driver.getVehicleType());
+                userDto.setPlateNumber(driver.getPlateNumber());
+                userDto.setStatus(driver.getStatus());
+            });
 
             return ResponseEntity.ok(userDto);
         } catch (Exception e) {
