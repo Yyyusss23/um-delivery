@@ -48,15 +48,42 @@ ON CONFLICT DO NOTHING;
 -- ============================================
 -- 3. DRIVERS (5 delivery drivers)
 -- ============================================
-INSERT INTO drivers (id, driver_code, name, current_location_id, status, account_status, max_capacity, current_load, rider_id) VALUES
-    ('c1111111-1111-1111-1111-111111111111', 'DR-001', 'Ali Rahman', 'a7777777-7777-7777-7777-777777777777', 'available',  'active', 5, 0, 'R-00001'),
-    ('c2222222-2222-2222-2222-222222222222', 'DR-002', 'Sarah Lee', 'a8888888-8888-8888-8888-888888888888', 'available',  'active', 5, 0, 'R-00002'),
-    ('c3333333-3333-3333-3333-333333333333', 'DR-003', 'Ahmad Faiz', 'a4444444-4444-4444-4444-444444444444', 'available',  'active', 5, 0, 'R-00003'),
-    ('c4444444-4444-4444-4444-444444444444', 'DR-004', 'Nurul Aina', 'a1111111-1111-1111-1111-111111111111', 'delivering', 'active', 5, 1, 'R-00004'),
-    ('c5555555-5555-5555-5555-555555555555', 'DR-005', 'Wei Ming', 'a2222222-2222-2222-2222-222222222222', 'offline',    'offline', 5, 0, 'R-00005')
-ON CONFLICT (driver_code) DO UPDATE SET
-    account_status = EXCLUDED.account_status,
-    rider_id = EXCLUDED.rider_id;
+
+-- Defensive Block: Handle 'Dirty DB' state where future columns might already exist as NOT NULL
+-- This ensures the simplified INSERT below succeeds by relying on DB-level defaults.
+DO $$
+BEGIN
+  -- If account_status exists (from V6 or Hibernate), ensure it has a default
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='drivers' AND column_name='account_status') THEN
+      ALTER TABLE drivers ALTER COLUMN account_status SET DEFAULT 'active';
+  END IF;
+
+  -- If rider_id exists (from V12 or Hibernate), ensure it has a default for these seed rows
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='drivers' AND column_name='rider_id') THEN
+      -- We can't easily set a sequence default here, but we can set a temporary default or make it nullable if needed.
+      -- Safest is to allow NULL or empty, or set a placeholder that V12 fixup will catch.
+      -- However, V12 makes it NOT NULL.
+      ALTER TABLE drivers ALTER COLUMN rider_id DROP NOT NULL; 
+  END IF;
+  
+  -- If max_capacity exists
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='drivers' AND column_name='max_capacity') THEN
+      ALTER TABLE drivers ALTER COLUMN max_capacity SET DEFAULT 5;
+  END IF;
+
+    -- If current_load exists
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='drivers' AND column_name='current_load') THEN
+      ALTER TABLE drivers ALTER COLUMN current_load SET DEFAULT 0;
+  END IF;
+END $$;
+
+INSERT INTO drivers (id, driver_code, name, current_location_id, status) VALUES
+    ('c1111111-1111-1111-1111-111111111111', 'DR-001', 'Ali Rahman', 'a7777777-7777-7777-7777-777777777777', 'available'),
+    ('c2222222-2222-2222-2222-222222222222', 'DR-002', 'Sarah Lee', 'a8888888-8888-8888-8888-888888888888', 'available'),
+    ('c3333333-3333-3333-3333-333333333333', 'DR-003', 'Ahmad Faiz', 'a4444444-4444-4444-4444-444444444444', 'available'),
+    ('c4444444-4444-4444-4444-444444444444', 'DR-004', 'Nurul Aina', 'a1111111-1111-1111-1111-111111111111', 'delivering'),
+    ('c5555555-5555-5555-5555-555555555555', 'DR-005', 'Wei Ming', 'a2222222-2222-2222-2222-222222222222', 'offline')
+ON CONFLICT (driver_code) DO NOTHING;
 
 -- ============================================
 -- 4. SAMPLE ORDERS (various statuses for demo)
