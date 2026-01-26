@@ -24,7 +24,9 @@ export function DriverNav() {
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center">
-                            {user?.name?.charAt(0) || 'D'}
+                            <span className="text-white text-sm font-bold">
+                                {user?.name?.charAt(0) || 'D'}
+                            </span>
                         </div>
                         <div>
                             <div className="text-sm font-medium text-slate-800">{user?.name || 'Driver'}</div>
