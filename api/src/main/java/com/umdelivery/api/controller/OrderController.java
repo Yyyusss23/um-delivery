@@ -100,6 +100,7 @@ public class OrderController {
     public ResponseEntity<Map<String, Object>> getAllOrders(
             @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "driverId", required = false) String driverId,
+            @RequestParam(name = "driverCode", required = false) String driverCode,
             @RequestParam(name = "page", required = false, defaultValue = "0") int page,
             @RequestParam(name = "pageSize", required = false, defaultValue = "10") int pageSize) {
 
@@ -124,10 +125,13 @@ public class OrderController {
             if (driverId != null && !driverId.isEmpty()) {
                 try {
                     orders = orderRepository.findByAssignedDriverIdWithRelations(UUID.fromString(driverId));
-                    total = orders.size(); // Driver-specific query, return all
+                    total = orders.size();
                 } catch (IllegalArgumentException e) {
                     return ResponseEntity.badRequest().body(Map.of("error", "Invalid driverId"));
                 }
+            } else if (driverCode != null && !driverCode.isEmpty()) {
+                orders = orderRepository.findByDriverCodeWithRelationsAdminOnly(driverCode);
+                total = orders.size();
             } else {
                 orders = orderRepository.findAllPaginated(status, pageable);
                 total = orderRepository.countByStatusFilter(status);

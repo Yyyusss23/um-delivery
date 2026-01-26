@@ -22,7 +22,7 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
         @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver")
         List<OrderEntity> findAllWithRelationsAdminOnly();
 
-        @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver WHERE o.status = 'pending' AND o.assignedDriver IS NULL")
+        @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation WHERE o.status = 'pending' AND o.assignedDriver IS NULL")
         List<OrderEntity> findAvailableOrdersWithRelations();
 
         @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation LEFT JOIN FETCH o.assignedDriver WHERE o.status = :status")
