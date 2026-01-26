@@ -47,8 +47,7 @@ public class OrderControllerSecurityTest extends BaseIntegrationTest {
         driverB.setName("Victim Driver");
         driverB.setAccountStatus("active");
         driverB.setUser(userB);
-        // ADDED: Fix RIDER_ID constraint
-        driverB.setRiderId("R-VICTI");
+
         driverB = driverRepository.save(driverB);
 
         // 3. Create an order assigned to Driver B

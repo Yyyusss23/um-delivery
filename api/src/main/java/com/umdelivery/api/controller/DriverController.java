@@ -2,7 +2,7 @@ package com.umdelivery.api.controller;
 
 import com.umdelivery.api.entity.DriverEntity;
 import com.umdelivery.api.repository.DriverRepository;
-import com.umdelivery.api.service.RiderSearchService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,7 +21,7 @@ public class DriverController {
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     private final com.umdelivery.api.service.CurrentUserService currentUserService;
     private final com.umdelivery.api.security.policy.AuthorizationService authorizationService;
-    private final RiderSearchService riderSearchService;
+
     private final com.umdelivery.api.service.DriverRoutePlannerService routePlannerService;
 
     public DriverController(DriverRepository driverRepository,
@@ -29,14 +29,14 @@ public class DriverController {
             com.fasterxml.jackson.databind.ObjectMapper objectMapper,
             com.umdelivery.api.service.CurrentUserService currentUserService,
             com.umdelivery.api.security.policy.AuthorizationService authorizationService,
-            RiderSearchService riderSearchService,
+
             com.umdelivery.api.service.DriverRoutePlannerService routePlannerService) {
         this.driverRepository = driverRepository;
         this.orderRepository = orderRepository;
         this.objectMapper = objectMapper;
         this.currentUserService = currentUserService;
         this.authorizationService = authorizationService;
-        this.riderSearchService = riderSearchService;
+
         this.routePlannerService = routePlannerService;
     }
 
@@ -77,20 +77,6 @@ public class DriverController {
             count++;
         }
         return ResponseEntity.ok(Map.of("drivers", result, "count", count));
-    }
-
-    /**
-     * Search for a driver by rider ID (R-XXXXX format).
-     */
-    @GetMapping("/search/rider-id/{riderId}")
-    public ResponseEntity<com.umdelivery.api.dto.DriverDTO> getDriverByRiderId(
-            @PathVariable("riderId") String riderId) {
-        authorizationService.authorize(com.umdelivery.api.security.policy.Action.VIEW_LIST,
-                com.umdelivery.api.security.policy.ResourceType.DRIVER);
-
-        return riderSearchService.findByRiderId(riderId)
-                .map(d -> ResponseEntity.ok(toDTO(d)))
-                .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}")

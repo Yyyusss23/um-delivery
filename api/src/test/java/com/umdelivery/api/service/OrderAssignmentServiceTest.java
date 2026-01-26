@@ -142,7 +142,6 @@ class OrderAssignmentServiceTest {
         driver.setCurrentLocation(locC);
         driver.setMaxCapacity(5);
         driver.setCurrentLoad(0);
-        driver.setRiderId("R-12345");
 
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
         when(driverRepository.findById(driverId)).thenReturn(Optional.of(driver));

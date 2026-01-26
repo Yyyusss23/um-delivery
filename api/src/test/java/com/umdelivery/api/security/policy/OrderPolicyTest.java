@@ -54,7 +54,7 @@ class OrderPolicyTest {
         DriverEntity driver = new DriverEntity();
         driver.setUser(driverUser);
         driver.setId(UUID.randomUUID());
-        driver.setRiderId("R-POL-1"); // ADDED
+
         PolicyContext context = new PolicyContext(driverUser, driver, false);
         OrderEntity order = new OrderEntity();
         order.setAssignedDriver(driver);
@@ -66,7 +66,7 @@ class OrderPolicyTest {
     void assignedDriverCanUpdateStatus() {
         DriverEntity driver = new DriverEntity();
         driver.setId(UUID.randomUUID());
-        driver.setRiderId("R-POL-2"); // ADDED
+
         PolicyContext context = new PolicyContext(new UserEntity(), driver, false);
         OrderEntity order = new OrderEntity();
         order.setAssignedDriver(driver);
@@ -77,10 +77,10 @@ class OrderPolicyTest {
     void unassignedDriverCannotUpdateStatus() {
         DriverEntity driver1 = new DriverEntity();
         driver1.setId(UUID.randomUUID());
-        driver1.setRiderId("R-POL-3"); // ADDED
+
         DriverEntity driver2 = new DriverEntity();
         driver2.setId(UUID.randomUUID());
-        driver2.setRiderId("R-POL-4"); // ADDED
+
         PolicyContext context = new PolicyContext(new UserEntity(), driver1, false);
         OrderEntity order = new OrderEntity();
         order.setAssignedDriver(driver2);
@@ -126,7 +126,7 @@ class OrderPolicyTest {
     void driverCanRateDeliveredOrder() {
         DriverEntity driver = new DriverEntity();
         driver.setId(UUID.randomUUID());
-        driver.setRiderId("R-POL-5"); // ADDED
+
         PolicyContext context = new PolicyContext(new UserEntity(), driver, false);
         OrderEntity order = new OrderEntity();
         order.setAssignedDriver(driver);

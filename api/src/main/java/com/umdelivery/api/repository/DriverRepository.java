@@ -36,6 +36,4 @@ public interface DriverRepository extends CrudRepository<DriverEntity, UUID> {
     @Query(value = "SELECT u.full_name, d.status, COUNT(o.id) as deliveries, COALESCE(AVG(r.rating), 4.2) as rating FROM drivers d JOIN users u ON d.user_id = u.id LEFT JOIN orders o ON o.driver_id = d.id AND o.status = 'delivered' LEFT JOIN ratings r ON r.driver_id = d.id WHERE d.account_status = 'active' GROUP BY d.id, u.full_name, d.status ORDER BY COUNT(o.id) DESC", nativeQuery = true)
     List<Object[]> getDriverPerformanceStats();
 
-    // Lookup by rider ID (R-XXXXX format)
-    Optional<DriverEntity> findByRiderId(String riderId);
 }

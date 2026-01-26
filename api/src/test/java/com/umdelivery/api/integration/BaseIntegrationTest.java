@@ -81,8 +81,7 @@ public abstract class BaseIntegrationTest {
             driver.setEmail(email); // Keep original email setting
             driver.setPhone("0123456789"); // Keep original phone setting
             driver.setUser(user);
-            // ADDED: Fix RIDER_ID constraint
-            driver.setRiderId("R-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase());
+
             result.driver = driverRepository.save(driver);
         }
 

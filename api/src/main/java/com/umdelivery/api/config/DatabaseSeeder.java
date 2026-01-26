@@ -59,7 +59,7 @@ public class DatabaseSeeder {
                 // Create Driver Profile for Admin (for testing/demo)
                 com.umdelivery.api.entity.DriverEntity driver = new com.umdelivery.api.entity.DriverEntity();
                 driver.setUser(admin);
-                driver.setRiderId("DR-ADMIN");
+
                 driver.setDriverCode("DR-ADMIN");
                 driver.setName("System Admin Driver");
                 driver.setEmail(adminEmail);

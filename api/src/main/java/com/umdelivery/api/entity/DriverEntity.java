@@ -70,9 +70,6 @@ public class DriverEntity { // Removed implements UserDetails
     @Column(name = "pending_update_json", columnDefinition = "TEXT")
     private String pendingUpdateJson;
 
-    @Column(name = "rider_id", unique = true, nullable = false, length = 10)
-    private String riderId;
-
     @PrePersist
     protected void onCreate() {
         createdAt = OffsetDateTime.now();
@@ -234,13 +231,7 @@ public class DriverEntity { // Removed implements UserDetails
         this.pendingUpdateJson = pendingUpdateJson;
     }
 
-    public String getRiderId() {
-        return riderId;
-    }
-
-    public void setRiderId(String riderId) {
-        this.riderId = riderId;
-    }
+    // RiderId removed
 
     // UserDetails Implementation REMOVED
     // DriverEntity is no longer a Principal. UserEntity is the Principal.
