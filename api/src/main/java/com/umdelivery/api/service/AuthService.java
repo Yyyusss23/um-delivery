@@ -192,13 +192,13 @@ public class AuthService {
         com.umdelivery.api.dto.UserDTO userDto = new com.umdelivery.api.dto.UserDTO(user);
 
         // If currently acting as Driver, populate driver details
-        if ("DRIVER".equalsIgnoreCase(user.getRole())) {
-            driverRepository.findByUser_Id(user.getId()).ifPresent(driver -> {
-                userDto.setDriverId(driver.getId());
-                userDto.setDriverCode(driver.getDriverCode());
-                userDto.setStatus(driver.getStatus());
-            });
-        }
+        // Always attempt to fetch driver info if available (e.g. Admin acting as
+        // driver)
+        driverRepository.findByUser_Id(user.getId()).ifPresent(driver -> {
+            userDto.setDriverId(driver.getId());
+            userDto.setDriverCode(driver.getDriverCode());
+            userDto.setStatus(driver.getStatus());
+        });
 
         return new com.umdelivery.api.dto.AuthResponse(token, userDto);
     }
