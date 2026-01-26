@@ -86,7 +86,7 @@ export function DriverCard({
                         driver.status === 'delivering' && 'bg-blue-500',
                         driver.status === 'offline' && 'bg-slate-400'
                     )}>
-                        {driver.name.charAt(0).toUpperCase()}
+                        {(driver.name?.charAt(0) || '?').toUpperCase()}
                     </div>
                     <div className="min-w-0">
                         <div className="font-semibold text-slate-900 truncate">{driver.name}</div>

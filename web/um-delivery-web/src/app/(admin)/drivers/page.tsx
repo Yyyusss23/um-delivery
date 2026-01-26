@@ -265,7 +265,7 @@ export default function AdminDriversPage() {
                                 <div className="flex items-center gap-3">
                                     <div className={cn("w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg",
                                         driver.accountStatus === 'active' ? "bg-indigo-50 text-indigo-600" : "bg-slate-100 text-slate-500")}>
-                                        {driver.name.charAt(0)}
+                                        {driver.name?.charAt(0) || '?'}
                                     </div>
                                     <div>
                                         <h3 className="font-semibold text-slate-900 group-hover:text-indigo-700 transition-colors">{driver.name}</h3>
@@ -296,7 +296,7 @@ export default function AdminDriversPage() {
                                         driver.status === 'delivering' ? "bg-blue-50 text-blue-700 border-blue-100" :
                                             "bg-slate-50 text-slate-600 border-slate-200"
                                 )}>
-                                    {driver.accountStatus === 'active' ? (driver.status.charAt(0).toUpperCase() + driver.status.slice(1)) : driver.accountStatus}
+                                    {driver.accountStatus === 'active' ? ((driver.status?.charAt(0)?.toUpperCase() ?? '') + (driver.status?.slice(1) ?? '')) : driver.accountStatus}
                                 </span>
 
                                 {driver.currentLocation && (
@@ -393,7 +393,7 @@ export default function AdminDriversPage() {
                         <div className="flex items-center gap-4 mb-6">
                             <div className={cn("w-16 h-16 rounded-full flex items-center justify-center font-bold text-2xl",
                                 selectedDriver.accountStatus === 'active' ? "bg-indigo-50 text-indigo-600" : "bg-slate-100 text-slate-500")}>
-                                {selectedDriver.name.charAt(0)}
+                                {selectedDriver.name?.charAt(0) || '?'}
                             </div>
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900">{selectedDriver.name}</h2>
