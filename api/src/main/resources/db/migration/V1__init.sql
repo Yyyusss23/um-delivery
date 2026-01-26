@@ -4,7 +4,10 @@
 -- ============================================
 -- LOCATIONS: Campus locations (graph vertices)
 -- ============================================
-CREATE TABLE locations (
+-- ============================================
+-- LOCATIONS: Campus locations (graph vertices)
+-- ============================================
+CREATE TABLE IF NOT EXISTS locations (
     id UUID PRIMARY KEY,
     code TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
@@ -15,7 +18,7 @@ CREATE TABLE locations (
 -- ============================================
 -- ROUTES: Connections between locations (graph edges, undirected)
 -- ============================================
-CREATE TABLE routes (
+CREATE TABLE IF NOT EXISTS routes (
     id UUID PRIMARY KEY,
     from_location_id UUID NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
     to_location_id UUID NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
@@ -30,7 +33,7 @@ CREATE TABLE routes (
 -- ============================================
 -- DRIVERS: Delivery drivers (formerly riders)
 -- ============================================
-CREATE TABLE drivers (
+CREATE TABLE IF NOT EXISTS drivers (
     id UUID PRIMARY KEY,
     driver_code TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
@@ -42,7 +45,7 @@ CREATE TABLE drivers (
 -- ============================================
 -- ORDERS: Delivery orders
 -- ============================================
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
     id UUID PRIMARY KEY,
     order_code TEXT UNIQUE NOT NULL,
     student_name TEXT NOT NULL,
@@ -59,7 +62,7 @@ CREATE TABLE orders (
 -- ============================================
 -- DISPATCH_EVENTS: Audit trail for order assignments
 -- ============================================
-CREATE TABLE dispatch_events (
+CREATE TABLE IF NOT EXISTS dispatch_events (
     id UUID PRIMARY KEY,
     order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     driver_id UUID NOT NULL REFERENCES drivers(id),
@@ -70,7 +73,7 @@ CREATE TABLE dispatch_events (
 );
 
 -- Indexes for common queries
-CREATE INDEX idx_orders_status ON orders(status);
-CREATE INDEX idx_orders_priority ON orders(priority);
-CREATE INDEX idx_drivers_status ON drivers(status);
-CREATE INDEX idx_dispatch_events_order ON dispatch_events(order_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS idx_orders_priority ON orders(priority);
+CREATE INDEX IF NOT EXISTS idx_drivers_status ON drivers(status);
+CREATE INDEX IF NOT EXISTS idx_dispatch_events_order ON dispatch_events(order_id);
