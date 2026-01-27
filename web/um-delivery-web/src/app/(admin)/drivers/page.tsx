@@ -7,7 +7,7 @@ import { usePolling, showToast } from '@/lib/hooks';
 import { Truck, MapPin, Circle, Trash2, CheckCircle, XCircle, Ban, UserPlus, RefreshCw, Search, ShieldAlert, MoreHorizontal, Mail, Phone, Calendar, CreditCard, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, ConfirmDialog, EmptyState } from '@/components/states/UIStates';
-import { cn, getInitials } from '@/lib/utils';
+import { cn, getInitials, capitalize } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
 
 import {
@@ -296,7 +296,7 @@ export default function AdminDriversPage() {
                                         driver.status === 'delivering' ? "bg-blue-50 text-blue-700 border-blue-100" :
                                             "bg-slate-50 text-slate-600 border-slate-200"
                                 )}>
-                                    {driver.accountStatus === 'active' ? ((driver.status?.charAt(0)?.toUpperCase() ?? '') + (driver.status?.slice(1) ?? '')) : driver.accountStatus}
+                                    {driver.accountStatus === 'active' ? capitalize(driver.status) : driver.accountStatus}
                                 </span>
 
                                 {driver.currentLocation && (

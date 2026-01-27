@@ -99,7 +99,18 @@ export function formatCurrency(amount: number): string {
     }).format(amount);
 }
 
-export function getInitials(name?: string | null): string {
-    if (!name || typeof name !== 'string') return '?';
-    return name.charAt(0).toUpperCase();
+// Safe name initials
+export function getInitials(name: unknown): string {
+    if (!name) return '?';
+    const str = String(name).trim();
+    if (str.length === 0) return '?';
+    return str.slice(0, 1).toUpperCase();
+}
+
+// Safe capitalization (e.g. "active" -> "Active")
+export function capitalize(text: unknown): string {
+    if (!text) return '';
+    const str = String(text).trim();
+    if (str.length === 0) return '';
+    return str.slice(0, 1).toUpperCase() + str.slice(1).toLowerCase();
 }
