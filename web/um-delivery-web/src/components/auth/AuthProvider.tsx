@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, UserRole } from '@/lib/types';
 import { apiClient, API_BASE_URL } from '@/lib/api';
+import { setDriverToken, setUserToken, clearDriverToken, clearUserToken } from '@/lib/auth/token';
 
 // ==========================================
 // Auth Context
@@ -35,15 +36,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         // Check for stored auth on mount
         const storedUser = localStorage.getItem('um_delivery_user');
-        const token = localStorage.getItem('um_delivery_token');
+        // Check both tokens
+        const token = localStorage.getItem('um_delivery_token') || localStorage.getItem('um_delivery_driver_token');
 
         if (storedUser && token) {
             try {
                 const parsedUser = JSON.parse(storedUser);
                 setUser(parsedUser);
+                // We set the global default token to whatever we found
+                // If it's a driver token, it will work for general endpoints that accept it
                 apiClient.setToken(token);
 
-                // Validate token with backend (non-blocking)
                 // Validate token with backend (non-blocking)
                 validateToken(token).catch(() => {
                     // Token invalid, clear auth
@@ -52,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             } catch {
                 localStorage.removeItem('um_delivery_user');
                 localStorage.removeItem('um_delivery_token');
+                localStorage.removeItem('um_delivery_driver_token');
             }
         }
         setIsLoading(false);
@@ -84,7 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const clearAuth = () => {
         setUser(null);
+        clearUserToken();
+        clearDriverToken();
         localStorage.removeItem('um_delivery_user');
+        // Clear both just in case
         localStorage.removeItem('um_delivery_token');
         apiClient.setToken(null);
     };
@@ -116,10 +123,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         studentId: data.user.studentId,
                     };
 
+                    // SEPARATION: Store token based on role to prevent domain contamination
+                    if (authUser.role === 'driver') {
+                        setDriverToken(data.token);
+                    } else {
+                        setUserToken(data.token);
+                    }
+
+                    // For the "Current User" context (User/Admin), we still update state if meaningful
+                    // If Driver logs in here, user state IS updated, so "User" context sees them.
+                    // But Driver Dashboard uses "Driver" context (fetching from /drivers/me).
+                    // This is fine.
                     setUser(authUser);
-                    localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
-                    localStorage.setItem('um_delivery_token', data.token);
-                    apiClient.setToken(data.token);
+                    // Legacy support: We might need to set USER token for drivers too so they can access User endpoints?
+                    // No, strict separation requested. But `api.ts` uses fallback.
+                    // If we don't set USER token for driver, User endpoints might fail if they require it.
+                    // But Driver only uses Driver endpoints mostly.
+
                     setIsLoading(false);
                     return true;
                 } else {
@@ -147,10 +167,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         studentId: data.user.studentId,
                     };
 
+                    if (authUser.role === 'driver') {
+                        setDriverToken(data.token);
+                    } else {
+                        setUserToken(data.token);
+                    }
+
                     setUser(authUser);
-                    localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
-                    localStorage.setItem('um_delivery_token', data.token);
-                    apiClient.setToken(data.token);
                     setIsLoading(false);
                     return true;
                 }
@@ -188,10 +211,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     studentId: data.user.studentId,
                 };
 
+                if (authUser.role === 'driver') {
+                    setDriverToken(data.token);
+                } else {
+                    setUserToken(data.token);
+                }
+
                 setUser(authUser);
-                localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
-                localStorage.setItem('um_delivery_token', data.token);
-                apiClient.setToken(data.token);
+                // We don't set global client token here anymore because it depends on namespace
+                // apiClient.setToken(data.token); 
                 setIsLoading(false);
                 return true;
             }
@@ -205,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const logout = async () => {
         // Try to notify backend
-        const token = localStorage.getItem('um_delivery_token');
+        const token = localStorage.getItem('um_delivery_token') || localStorage.getItem('um_delivery_driver_token');
         if (token && !token.startsWith('mock-')) {
             try {
                 await fetch(`${API_BASE_URL}/auth/logout`, {

@@ -1,7 +1,7 @@
 'use client';
 
 import { Driver, DriverStatus } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { cn, getInitials } from '@/lib/utils';
 import { InfoChip } from '@/components/ui/Badges';
 import { MapPin, Phone } from 'lucide-react';
 
@@ -86,7 +86,7 @@ export function DriverCard({
                         driver.status === 'delivering' && 'bg-blue-500',
                         driver.status === 'offline' && 'bg-slate-400'
                     )}>
-                        {(driver.name?.charAt(0) || '?').toUpperCase()}
+                        {getInitials(driver.name)}
                     </div>
                     <div className="min-w-0">
                         <div className="font-semibold text-slate-900 truncate">{driver.name}</div>

@@ -1,17 +1,15 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Order, OrderStatus } from '@/lib/types';
+import { useState, useEffect, useCallback } from 'react';
+import { Order } from '@/lib/types';
 import { apiClient } from '@/lib/api';
-import { useAuth } from '@/components/auth/AuthProvider';
-import { StatusBadge } from '@/components/ui/Badges';
+// REMOVED useAuth import to enforce separation
+// import { useAuth } from '@/components/auth/AuthProvider'; 
 import { Button } from '@/components/ui/button';
-import { LoadingState, EmptyState, ErrorState } from '@/components/states/UIStates';
+import { LoadingState, ErrorState } from '@/components/states/UIStates';
 import { showToast } from '@/lib/hooks';
-import { cn, formatTime } from '@/lib/utils';
-import { MapPin, Navigation, Phone, CheckCircle, Clock, Package, ArrowRight, Gavel, RefreshCw, Loader2, ListChecks } from 'lucide-react';
-import Link from 'next/link';
-import { EnhancedMap } from '@/components/map/EnhancedMap';
+import { formatTime } from '@/lib/utils';
+import { MapPin, Clock, Package, ArrowRight, Gavel, RefreshCw, Loader2, ListChecks } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
@@ -27,31 +25,49 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useWebSocket } from '@/hooks/useWebSocket';
-
-// ==========================================
-// Driver Dashboard Page
-// ==========================================
 
 import DriverGuard from '@/components/auth/DriverGuard';
-
-// ... (imports remain)
+import { useDriverAuth } from '@/lib/auth/DriverAuthContext';
 
 export default function DriverDashboardPage() {
-    const { user } = useAuth();
-    // ... (state remains)
+    const { driver, refreshDriver } = useDriverAuth();
+
+    // Dashboard State
+    const [myOrders, setMyOrders] = useState<Order[]>([]);
+    const [availableOrders, setAvailableOrders] = useState<Order[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    // Marketplace Interaction State
+    const [acceptingId, setAcceptingId] = useState<string | null>(null);
+    const [biddingId, setBiddingId] = useState<string | null>(null);
+    const [bidAmount, setBidAmount] = useState<string>('');
+    const [isBidDialogOpen, setIsBidDialogOpen] = useState(false);
+    const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+    const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+
+    // Computed
+    const activeOrders = myOrders.filter(o => o.status !== 'delivered' && o.status !== 'cancelled' && o.status !== 'failed');
+    const completedToday = myOrders.filter(o => {
+        if (o.status !== 'delivered') return false;
+        const date = o.deliveredTime || o.updatedAt;
+        if (!date) return false;
+        return new Date(date).toDateString() === new Date().toDateString();
+    }).length;
 
     // Fetch all data
     const fetchAllData = useCallback(async () => {
-        // PRE-FETCH GUARD: Don't fetch if no user/driverId
-        if (!user?.driverId) return;
+        // PRE-FETCH GUARD: Don't fetch if no driver id
+        const idToUse = driver?.driverId || driver?.id;
+        if (!idToUse) return;
 
         setIsRefreshing(true);
         try {
             setError(null);
             // Parallel fetch
             const [myOrdersRes, availableOrdersRes] = await Promise.all([
-                apiClient.getDriverOrders(user.driverId),
+                apiClient.getDriverOrders(idToUse),
                 apiClient.getAvailableOrders()
             ]);
 
@@ -67,9 +83,93 @@ export default function DriverDashboardPage() {
             setIsLoading(false);
             setIsRefreshing(false);
         }
-    }, [user?.driverId]);
+    }, [driver]);
 
-    // ... (useEffect remains)
+    useEffect(() => {
+        if (driver) fetchAllData();
+        // Poll every 15 seconds (Fallback)
+        const interval = setInterval(() => {
+            if (driver) fetchAllData();
+        }, 15000);
+        return () => clearInterval(interval);
+    }, [fetchAllData, driver]);
+
+
+    // Marketplace Actions
+    const handleAccept = async (order: Order) => {
+        const idToUse = driver?.driverId || driver?.id;
+        if (!idToUse) {
+            showToast('error', 'Profile Incomplete: You need an active driver profile.');
+            return;
+        }
+
+        // Limit active orders to 3
+        if (activeOrders.length >= 3) {
+            showToast('error', 'Order Limit Reached: Finish some deliveries first!');
+            return;
+        }
+
+        setAcceptingId(order.id);
+        try {
+            await apiClient.acceptOrder(order.id, idToUse);
+            showToast('success', `Order Accepted! You have assigned ${order.orderCode} to yourself.`);
+            // Optimistic update
+            setAvailableOrders(prev => prev.filter(o => o.id !== order.id));
+            fetchAllData(); // Full refresh to sync state
+        } catch (error: any) {
+            showToast('error', error.message || 'Could not accept order');
+        } finally {
+            setAcceptingId(null);
+        }
+    };
+
+    const openBidDialog = (order: Order) => {
+        const idToUse = driver?.driverId || driver?.id;
+        if (!idToUse) {
+            showToast('error', 'Profile Incomplete: You need an active driver profile.');
+            return;
+        }
+        setSelectedOrder(order);
+        setBidAmount(order.offerPrice ? order.offerPrice.toString() : '5.00');
+        setIsBidDialogOpen(true);
+    };
+
+    const openViewDialog = (order: Order) => {
+        setSelectedOrder(order);
+        setIsViewDialogOpen(true);
+    };
+
+    const handlePlaceBid = async () => {
+        const idToUse = driver?.driverId || driver?.id;
+        if (!selectedOrder || !idToUse) return;
+
+        setBiddingId(selectedOrder.id);
+        const amount = parseFloat(bidAmount);
+
+        if (isNaN(amount) || amount <= 0) {
+            showToast('error', 'Please enter a valid bid amount.');
+            setBiddingId(null);
+            return;
+        }
+
+        try {
+            await apiClient.placeBid(selectedOrder.id, idToUse, amount);
+            showToast('success', `Bid Placed! You placed a bid of RM${amount.toFixed(2)} for ${selectedOrder.orderCode}.`);
+            setIsBidDialogOpen(false);
+        } catch (error: any) {
+            showToast('error', error.message || 'Could not place bid');
+        } finally {
+            setBiddingId(null);
+        }
+    };
+
+    if (isLoading) {
+        return <LoadingState />;
+    }
+
+    if (error) {
+        return <ErrorState message={error} onRetry={fetchAllData} />;
+    }
 
     return (
         <DriverGuard>
@@ -78,7 +178,7 @@ export default function DriverDashboardPage() {
                 <div className="bg-white px-4 py-5 border-b border-slate-200 sticky top-0 z-20 shadow-sm">
                     <div className="flex items-center justify-between">
                         <div>
-                            <h1 className="text-xl font-bold text-slate-900">Hey, {user?.name?.split(' ')[0] || 'Driver'}!</h1>
+                            <h1 className="text-xl font-bold text-slate-900">Hey, {driver?.name?.split(' ')[0] || 'Driver'}!</h1>
                             <p className="text-sm text-slate-500 mt-0.5">{completedToday} deliveries today</p>
                         </div>
                         <Button
@@ -130,7 +230,7 @@ export default function DriverDashboardPage() {
                         <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                             💰 My Earnings
                         </h2>
-                        <EarningsSummary driverCode={user?.driverId} />
+                        <EarningsSummary driverCode={driver?.driverId} />
                     </div>
 
                     {/* SECTION 3: MARKETPLACE / AVAILABLE ORDERS */}
@@ -348,5 +448,6 @@ export default function DriverDashboardPage() {
                     </DialogContent>
                 </Dialog>
             </div>
-            );
+        </DriverGuard>
+    );
 }

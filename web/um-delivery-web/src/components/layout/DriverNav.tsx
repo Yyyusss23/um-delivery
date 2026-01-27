@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Package, User, LogOut } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { cn } from '@/lib/utils';
+import { cn, getInitials } from '@/lib/utils';
 
 const navItems = [
     { href: '/driver/dashboard', icon: Home, label: 'Home' },
@@ -25,7 +25,7 @@ export function DriverNav() {
                     <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center">
                             <span className="text-white text-sm font-bold">
-                                {user?.name?.charAt(0) || 'D'}
+                                {getInitials(user?.name || 'Driver')}
                             </span>
                         </div>
                         <div>

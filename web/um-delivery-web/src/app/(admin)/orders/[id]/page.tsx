@@ -9,7 +9,7 @@ import { OrderTimeline } from '@/components/orders/Timeline';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, ConfirmDialog } from '@/components/states/UIStates';
 import { showToast } from '@/lib/hooks';
-import { cn } from '@/lib/utils';
+import { cn, getInitials } from '@/lib/utils';
 import { ArrowLeft, MapPin, User, Clock, Phone, RefreshCw, Route, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
@@ -179,7 +179,7 @@ export default function OrderDetailPage() {
                                 <div className="flex items-center gap-4">
                                     <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                                         <span className="text-lg font-semibold text-blue-600">
-                                            {order.assignedDriver?.charAt(0) || '?'}
+                                            {getInitials(order.assignedDriver)}
                                         </span>
                                     </div>
                                     <div>

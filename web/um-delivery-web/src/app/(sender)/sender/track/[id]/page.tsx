@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, ConfirmDialog } from '@/components/states/UIStates';
 import { RatingStars } from '@/components/ui/RatingStars';
 import { showToast } from '@/lib/hooks';
-import { cn, formatTime, formatRelativeTime } from '@/lib/utils';
+import { cn, formatTime, formatRelativeTime, getInitials } from '@/lib/utils';
 import { MapPin, Clock, User, Phone, MessageSquare, RefreshCw, ArrowLeft, Check } from 'lucide-react';
 import Link from 'next/link';
 import { EnhancedMap } from '@/components/map/EnhancedMap';
@@ -419,7 +419,7 @@ export default function SenderTrackingPage() {
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                                     <span className="text-lg font-semibold text-blue-600">
-                                        {orderDetails.driverName?.charAt(0) || '?'}
+                                        {getInitials(orderDetails.driverName)}
                                     </span>
                                 </div>
                                 <div>

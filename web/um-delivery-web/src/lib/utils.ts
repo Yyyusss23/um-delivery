@@ -91,3 +91,15 @@ export function getEscalationState(order: { orderTime: string; status: string; a
 
     return 'normal';
 }
+
+export function formatCurrency(amount: number): string {
+    return new Intl.NumberFormat('en-MY', {
+        style: 'currency',
+        currency: 'MYR',
+    }).format(amount);
+}
+
+export function getInitials(name?: string | null): string {
+    if (!name || typeof name !== 'string') return '?';
+    return name.charAt(0).toUpperCase();
+}

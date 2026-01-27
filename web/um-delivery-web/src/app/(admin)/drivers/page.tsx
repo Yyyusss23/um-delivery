@@ -7,7 +7,7 @@ import { usePolling, showToast } from '@/lib/hooks';
 import { Truck, MapPin, Circle, Trash2, CheckCircle, XCircle, Ban, UserPlus, RefreshCw, Search, ShieldAlert, MoreHorizontal, Mail, Phone, Calendar, CreditCard, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState, ConfirmDialog, EmptyState } from '@/components/states/UIStates';
-import { cn } from '@/lib/utils';
+import { cn, getInitials } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
 
 import {
@@ -265,7 +265,7 @@ export default function AdminDriversPage() {
                                 <div className="flex items-center gap-3">
                                     <div className={cn("w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg",
                                         driver.accountStatus === 'active' ? "bg-indigo-50 text-indigo-600" : "bg-slate-100 text-slate-500")}>
-                                        {driver.name?.charAt(0) || '?'}
+                                        {getInitials(driver.name)}
                                     </div>
                                     <div>
                                         <h3 className="font-semibold text-slate-900 group-hover:text-indigo-700 transition-colors">{driver.name}</h3>
@@ -393,7 +393,7 @@ export default function AdminDriversPage() {
                         <div className="flex items-center gap-4 mb-6">
                             <div className={cn("w-16 h-16 rounded-full flex items-center justify-center font-bold text-2xl",
                                 selectedDriver.accountStatus === 'active' ? "bg-indigo-50 text-indigo-600" : "bg-slate-100 text-slate-500")}>
-                                {selectedDriver.name?.charAt(0) || '?'}
+                                {getInitials(selectedDriver.name)}
                             </div>
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900">{selectedDriver.name}</h2>

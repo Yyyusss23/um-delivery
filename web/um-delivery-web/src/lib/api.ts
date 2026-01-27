@@ -30,7 +30,7 @@ export const LocationSchema = z.object({
 export const DriverSchema = z.object({
     id: z.string().uuid().optional(),
     driverCode: z.string(),
-    name: z.string(),
+    name: z.string().nullable().transform(v => v || ''),
     email: z.string().email(),
     phone: z.string(),
     plateNumber: z.string(),
@@ -120,34 +120,54 @@ export const API_BASE_URL = (() => {
 
 class ApiClient {
     private baseUrl: string;
-    private token: string | null = null;
 
     constructor(baseUrl: string) {
         this.baseUrl = baseUrl;
-    }
-
-    setToken(token: string | null) {
-        this.token = token;
     }
 
     private async request<T>(
         endpoint: string,
         options: RequestInit = {}
     ): Promise<T> {
-        // Use centralized token getter
-        let activeToken = this.token;
-        if (!activeToken && typeof window !== 'undefined') {
-            activeToken = localStorage.getItem('um_delivery_token');
+        // TOKEN STRATEGY: Namespace-based separation
+        // Drivers have their own isolated token storage to prevent Admin/Sender collisions.
+        let activeToken: string | null = null;
+
+        // Define driver-exclusive namespaces
+        // Define driver-exclusive namespaces
+        const isDriverEndpoint =
+            endpoint.startsWith('/driver/') || // Singular with slash to avoid matching /drivers (Admin)
+            endpoint.startsWith('/drivers/me') || // Specific Driver Profile
+            endpoint.startsWith('/bids') ||
+            endpoint.includes('/marketplace') ||
+            endpoint.includes('driverId=') || // Heuristic for driver orders
+            endpoint.includes('driverCode=');
+
+        if (isDriverEndpoint) {
+            // Strict Mode: Only use Driver Token for Driver Endpoints
+            if (typeof window !== 'undefined') {
+                activeToken = localStorage.getItem('um_delivery_driver_token');
+            }
+        } else {
+            // Strict Mode: Only use User Token for Admin/Sender Endpoints
+            if (typeof window !== 'undefined') {
+                activeToken = localStorage.getItem('um_delivery_token');
+            }
         }
 
         // GUARD: Prevent protected calls without token
-        const protectedPrefixes = ['/driver', '/orders', '/marketplace', '/stats', '/bids'];
+        const protectedPrefixes = ['/driver/', '/orders', '/marketplace', '/stats', '/bids'];
         const isProtected = protectedPrefixes.some(p => endpoint.startsWith(p));
 
         // Exception: /drivers/register is public
         if (isProtected && !activeToken && !endpoint.includes('/register') && !endpoint.includes('/login')) {
             console.warn(`[API] Blocked unauthenticated request to ${endpoint}`);
-            throw new Error('NO_DRIVER_TOKEN');
+            // Fix: Differentiate error type based on expected role
+            if (isDriverEndpoint) {
+                throw new Error('NO_DRIVER_TOKEN');
+            } else {
+                throw new Error('NO_AUTH_TOKEN');
+            }
         }
 
         const headers: HeadersInit = {
@@ -173,10 +193,17 @@ class ApiClient {
                 if (response.status === 401) {
                     console.error('[API] Unauthorized (401). Clearing token and redirecting.');
                     if (typeof window !== 'undefined') {
-                        localStorage.removeItem('um_delivery_token');
-                        // Force redirect to driver login if appropriate
-                        if (window.location.pathname.startsWith('/driver') && !window.location.pathname.includes('login')) {
-                            window.location.href = '/driver/login';
+                        if (isDriverEndpoint) {
+                            localStorage.removeItem('um_delivery_driver_token');
+                            // Force redirect to driver login if appropriate
+                            if (!window.location.pathname.includes('/login')) {
+                                window.location.href = '/driver/login';
+                            }
+                        } else {
+                            localStorage.removeItem('um_delivery_token');
+                            if (!window.location.pathname.includes('/login')) {
+                                window.location.href = '/login';
+                            }
                         }
                     }
                     throw new Error('SESSION_EXPIRED');
@@ -460,9 +487,15 @@ class ApiClient {
 
         // Uses standard fetch because we need FormData handling (not JSON)
         // Manual auth header construction
-        let token = this.token;
-        if (!token && typeof window !== 'undefined') {
-            token = localStorage.getItem('um_delivery_token');
+        // Fix: Use correct token (Priority: Local method arg > Driver Token > Global Token)
+        // Strict Mode applied here too
+        let token: string | null = null;
+        if (typeof window !== 'undefined') {
+            token = localStorage.getItem('um_delivery_driver_token');
+        }
+
+        if (!token) {
+            throw new Error('NO_DRIVER_TOKEN');
         }
 
         const res = await fetch(`${this.baseUrl}/driver/documents/upload`, {
@@ -476,6 +509,18 @@ class ApiClient {
 
         if (!res.ok) {
             const error = await res.json().catch(() => ({}));
+
+            if (res.status === 401) {
+                console.error('[API] Unauthorized (401) during upload. Clearing driver token.');
+                if (typeof window !== 'undefined') {
+                    localStorage.removeItem('um_delivery_driver_token');
+                    if (!window.location.pathname.includes('/login')) {
+                        window.location.href = '/driver/login';
+                    }
+                }
+                throw new Error('SESSION_EXPIRED');
+            }
+
             throw new Error(error.error || error.message || 'Upload failed');
         }
 
