@@ -78,20 +78,20 @@ export function DriverPanel() {
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center text-white text-xs font-semibold">
-                    {driver.name.split(' ').map(n => n[0]).join('')}
+                    {/* Safe Initials */}
+                    {(driver.name || '?').slice(0, 1)}
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-gray-900">{driver.name}</div>
                     <div className="text-xs text-gray-500">Driver {driver.id}</div>
                   </div>
                 </div>
-                <div className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                  driver.status === 'online' 
-                    ? 'bg-green-100 text-green-700' 
+                <div className={`px-2 py-0.5 rounded-full text-xs font-medium ${driver.status === 'online'
+                    ? 'bg-green-100 text-green-700'
                     : driver.status === 'busy'
-                    ? 'bg-cyan-100 text-cyan-700'
-                    : 'bg-gray-200 text-gray-600'
-                }`}>
+                      ? 'bg-cyan-100 text-cyan-700'
+                      : 'bg-gray-200 text-gray-600'
+                  }`}>
                   {driver.status === 'online' ? 'Available' : driver.status === 'busy' ? 'Busy' : 'Offline'}
                 </div>
               </div>

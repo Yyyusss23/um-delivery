@@ -114,3 +114,11 @@ export function capitalize(text: unknown): string {
     if (str.length === 0) return '';
     return str.slice(0, 1).toUpperCase() + str.slice(1).toLowerCase();
 }
+
+// Safe first name extractor
+export function getFirstName(name: unknown): string {
+    if (!name) return 'Driver';
+    const str = String(name).trim();
+    if (str.length === 0) return 'Driver';
+    return str.split(' ')[0] || 'Driver';
+}

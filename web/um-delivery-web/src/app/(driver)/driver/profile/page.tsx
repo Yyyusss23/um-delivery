@@ -131,7 +131,7 @@ export default function DriverProfilePage() {
                                 DRIVER
                             </span>
                             {user.driverId && (
-                                <div className="text-sm text-slate-500 mt-1 font-mono">{user.driverId.split('-')[0]}...</div>
+                                <div className="text-sm text-slate-500 mt-1 font-mono">{(user.driverId || '').split('-')[0]}...</div>
                             )}
                         </div>
                     </div>

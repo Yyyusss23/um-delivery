@@ -141,7 +141,9 @@ class ApiClient {
             endpoint.startsWith('/bids') ||
             endpoint.includes('/marketplace') ||
             endpoint.includes('driverId=') || // Heuristic for driver orders
-            endpoint.includes('driverCode=');
+            endpoint.includes('driverId=') || // Heuristic for driver orders
+            endpoint.includes('driverCode=') ||
+            endpoint.includes('scope=driver'); // Explicit scope hint
 
         if (isDriverEndpoint) {
             // Strict Mode: Only use Driver Token for Driver Endpoints
@@ -261,8 +263,8 @@ class ApiClient {
         return this.request<OrderDetail>(`/orders/${id}`);
     }
 
-    async trackOrder(id: string): Promise<OrderTrack> {
-        return this.request<OrderTrack>(`/orders/${id}/track`);
+    async trackOrder(id: string, asDriver: boolean = false): Promise<OrderTrack> {
+        return this.request<OrderTrack>(`/orders/${id}/track${asDriver ? '?scope=driver' : ''}`);
     }
 
     async createOrder(data: {
@@ -295,19 +297,19 @@ class ApiClient {
     }
 
     async markPickedUp(orderId: string): Promise<{ success: boolean; order: Order }> {
-        return this.request(`/orders/${orderId}/picked-up`, { method: 'POST' });
+        return this.request(`/orders/${orderId}/picked-up?scope=driver`, { method: 'POST' });
     }
 
     async markDelivering(orderId: string): Promise<{ success: boolean; order: Order }> {
-        return this.request(`/orders/${orderId}/delivering`, { method: 'POST' });
+        return this.request(`/orders/${orderId}/delivering?scope=driver`, { method: 'POST' });
     }
 
     async markDelivered(orderId: string): Promise<{ success: boolean; order: Order }> {
-        return this.request(`/orders/${orderId}/delivered`, { method: 'POST' });
+        return this.request(`/orders/${orderId}/delivered?scope=driver`, { method: 'POST' });
     }
 
     async markFailed(orderId: string, reason?: string): Promise<{ success: boolean; order: Order }> {
-        return this.request(`/orders/${orderId}/failed`, {
+        return this.request(`/orders/${orderId}/failed?scope=driver`, {
             method: 'POST',
             body: JSON.stringify({ reason }),
         });

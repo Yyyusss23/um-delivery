@@ -8,7 +8,7 @@ import { apiClient } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { LoadingState, ErrorState } from '@/components/states/UIStates';
 import { showToast } from '@/lib/hooks';
-import { formatTime } from '@/lib/utils';
+import { formatTime, getFirstName } from '@/lib/utils';
 import { MapPin, Clock, Package, ArrowRight, Gavel, RefreshCw, Loader2, ListChecks } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -178,7 +178,7 @@ export default function DriverDashboardPage() {
                 <div className="bg-white px-4 py-5 border-b border-slate-200 sticky top-0 z-20 shadow-sm">
                     <div className="flex items-center justify-between">
                         <div>
-                            <h1 className="text-xl font-bold text-slate-900">Hey, {driver?.name?.split(' ')[0] || 'Driver'}!</h1>
+                            <h1 className="text-xl font-bold text-slate-900">Hey, {getFirstName(driver?.name)}!</h1>
                             <p className="text-sm text-slate-500 mt-0.5">{completedToday} deliveries today</p>
                         </div>
                         <Button

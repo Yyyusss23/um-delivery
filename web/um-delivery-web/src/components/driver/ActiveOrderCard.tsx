@@ -116,7 +116,7 @@ export function ActiveOrderCard({ order, onUpdate }: ActiveOrderCardProps) {
 
         const fetchTrackData = async () => {
             try {
-                const data = await apiClient.trackOrder(order.id);
+                const data = await apiClient.trackOrder(order.id, true);
                 if (isMounted) setTrackData(data);
             } catch (err) {
                 console.error("Failed to track order", order.id, err);
