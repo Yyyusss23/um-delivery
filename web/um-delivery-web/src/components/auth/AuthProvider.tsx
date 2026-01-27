@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setUser(parsedUser);
                 // We set the global default token to whatever we found
                 // If it's a driver token, it will work for general endpoints that accept it
-                apiClient.setToken(token);
+                // API Client now reads directly from localStorage, so no setToken needed
 
                 // Validate token with backend (non-blocking)
                 validateToken(token).catch(() => {
@@ -93,7 +93,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem('um_delivery_user');
         // Clear both just in case
         localStorage.removeItem('um_delivery_token');
-        apiClient.setToken(null);
     };
 
     // Demo login by role (quick demo access)
@@ -278,7 +277,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setUser(authUser);
                 localStorage.setItem('um_delivery_user', JSON.stringify(authUser));
                 localStorage.setItem('um_delivery_token', resData.token);
-                apiClient.setToken(resData.token);
                 setIsLoading(false);
                 return true;
             } else {

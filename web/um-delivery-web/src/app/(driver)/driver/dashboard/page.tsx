@@ -348,7 +348,7 @@ export default function DriverDashboardPage() {
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => setIsBidDialogOpen(false)}>Cancel</Button>
-                            <Button onClick={handlePlaceBid} disabled={biddingId !== null}>
+                            <Button onClick={handlePlaceBid} disabled={!!biddingId}>
                                 {biddingId ? 'Submitting...' : 'Submit Bid'}
                             </Button>
                         </DialogFooter>
