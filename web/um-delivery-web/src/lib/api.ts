@@ -141,7 +141,6 @@ class ApiClient {
             endpoint.startsWith('/bids') ||
             endpoint.includes('/marketplace') ||
             endpoint.includes('driverId=') || // Heuristic for driver orders
-            endpoint.includes('driverId=') || // Heuristic for driver orders
             endpoint.includes('driverCode=') ||
             endpoint.includes('scope=driver'); // Explicit scope hint
 
