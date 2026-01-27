@@ -1,0 +1,3 @@
+{
+  "buildCommand": "../../scripts/deploy/check_gh_ci_status.sh $VERCEL_GIT_COMMIT_SHA && npm run build"
+}
