@@ -134,10 +134,20 @@ class ApiClient {
         endpoint: string,
         options: RequestInit = {}
     ): Promise<T> {
-        // Fallback to localStorage if token is missing (handles page refreshes/race conditions)
+        // Use centralized token getter
         let activeToken = this.token;
         if (!activeToken && typeof window !== 'undefined') {
             activeToken = localStorage.getItem('um_delivery_token');
+        }
+
+        // GUARD: Prevent protected calls without token
+        const protectedPrefixes = ['/driver', '/orders', '/marketplace', '/stats', '/bids'];
+        const isProtected = protectedPrefixes.some(p => endpoint.startsWith(p));
+
+        // Exception: /drivers/register is public
+        if (isProtected && !activeToken && !endpoint.includes('/register') && !endpoint.includes('/login')) {
+            console.warn(`[API] Blocked unauthenticated request to ${endpoint}`);
+            throw new Error('NO_DRIVER_TOKEN');
         }
 
         const headers: HeadersInit = {
@@ -159,16 +169,24 @@ class ApiClient {
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
 
-                // Check specifically for 403 to help debugging
+                // CRITICAL FIX: Handle 401 by clearing token and redirecting
+                if (response.status === 401) {
+                    console.error('[API] Unauthorized (401). Clearing token and redirecting.');
+                    if (typeof window !== 'undefined') {
+                        localStorage.removeItem('um_delivery_token');
+                        // Force redirect to driver login if appropriate
+                        if (window.location.pathname.startsWith('/driver') && !window.location.pathname.includes('login')) {
+                            window.location.href = '/driver/login';
+                        }
+                    }
+                    throw new Error('SESSION_EXPIRED');
+                }
+
                 if (response.status === 403) {
                     console.error('[API] Access Denied (403). Token Valid but Forbidden.', activeToken);
-                    // CRITICAL FIX: Do NOT clear token on 403. 
-                    // 403 means authenticated but not authorized.
-                    // Clearing it causes logout loops.
                 }
 
                 if (response.status === 409) {
-                    // Concurrency Error
                     throw new Error("CONCURRENCY_ERROR: Data was updated by another user.");
                 }
 
