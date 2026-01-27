@@ -1,4 +1,9 @@
 # UM Campus Food Delivery Management System
+> 🛡️ **Team Policy: Strict CI Gate**
+> This repository uses a "Best Effort" CI Gate. Since we cannot enforces rulesets on this plan:
+> 1. **Do NOT merge** unless all CI checks are Green.
+> 2. **Do NOT push directly** to `main`; use PRs.
+> 3. **Production deploys** happen strictly from `main` when CI passes.
 
 A Maven multi-module monorepo for a campus food delivery management system, implementing custom data structures and algorithms.
 
@@ -52,7 +57,7 @@ um-delivery/
 ## Build & Run
 
 ### Prerequisites
-- Java 17+
+- Java 21+
 - Maven 3.6+
 
 ### Build All Modules
@@ -173,7 +178,7 @@ This project is ready for deployment on **Neon (DB)**, **Render (API)**, and **V
     - `SPRING_DATASOURCE_USERNAME`: `<your-neon-user>`
     - `SPRING_DATASOURCE_PASSWORD`: `<your-neon-pass>`
     - `FRONTEND_ORIGIN`: `https://<your-vercel-app>.vercel.app` (add `http://localhost:3000` for testing)
-4. **Health Check Path**: `/stats`
+4. **Health Check Path**: `/health`
 
 ### 3. Frontend (Vercel)
 1. Import `web/um-delivery-web` as a project.
