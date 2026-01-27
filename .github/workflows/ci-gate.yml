@@ -55,8 +55,7 @@ jobs:
           cache: maven
 
       - name: "Gate 5: Backend Compiles"
-        working-directory: ./api
-        run: mvn compile -q -DskipTests
+        run: mvn -B -DskipTests -pl api -am clean verify
 
       # ==============================
       # GATE 6: Frontend Build Verification
