@@ -54,7 +54,9 @@ public class SecurityConfig {
                         .requestMatchers("/drivers/register").permitAll()
                         .requestMatchers("/drivers/vehicle-types").permitAll()
                         .requestMatchers("/events/**").permitAll()
+                        .requestMatchers("/api/health").permitAll()
                         .requestMatchers("/health").permitAll()
+                        .requestMatchers("/build-info").permitAll()
                         .requestMatchers("/error").permitAll()
                         // Map and routing endpoints (public for frontend)
                         .requestMatchers("/locations/**").permitAll()
@@ -79,7 +81,7 @@ public class SecurityConfig {
 
     @Bean
     public org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer webSecurityCustomizer() {
-        return (web) -> web.ignoring().requestMatchers("/health", "/error");
+        return (web) -> web.ignoring().requestMatchers("/health", "/error", "/build-info");
     }
 
     @Bean
