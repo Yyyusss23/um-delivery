@@ -29,7 +29,7 @@ BEGIN
                 SELECT 1 FROM pg_constraint 
                 WHERE conrelid = 'ratings'::regclass 
                 AND contype = 'u'  -- Unique constraint
-                AND conkey @> ARRAY[v_order_id_attnum, v_rater_type_attnum] -- Contains both cols
+                AND conkey @> ARRAY[v_order_id_attnum, v_rater_type_attnum]::smallint[] -- Contains both cols
                 AND array_length(conkey, 1) = 2 -- And typically only these two (strict check might be safer)
             ) THEN
                 ALTER TABLE ratings ADD CONSTRAINT ratings_order_rater_unique UNIQUE (order_id, rater_type);
