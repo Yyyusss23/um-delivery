@@ -121,4 +121,11 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
          */
         @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.pickupLocation LEFT JOIN FETCH o.deliveryLocation WHERE o.assignedDriver = :driver AND o.status IN ('assigned', 'picked_up', 'delivering') ORDER BY o.orderTime ASC")
         List<OrderEntity> findActiveByDriver(@Param("driver") com.umdelivery.api.entity.DriverEntity driver);
+
+        /**
+         * Orders created since a moment in time, with the pickup location loaded
+         * (used by UC5.5 "Forecast demand by location and hour").
+         */
+        @Query("SELECT o FROM OrderEntity o JOIN FETCH o.pickupLocation WHERE o.createdAt >= :since")
+        List<OrderEntity> findCreatedSinceWithPickup(@Param("since") java.time.OffsetDateTime since);
 }
