@@ -1,5 +1,5 @@
 # Flyway Migrations Lock File
-# Generated: 2026-01-26T21:58:01Z
+# Generated: 2026-12-29T17:28:11Z
 # DO NOT EDIT - This file is auto-generated
 #
 # Format: <sha256>  <filename>
@@ -10,6 +10,8 @@ d53295e6dc7dc6fa4446418f45d680e52219b6980c95953506b96d9c8283c84e  V12__drop_ride
 71638977c7de105bd3ad5b7452f0e469279325b34604ffbd0244294c89a9c4f5  V13__surrogate_orphan_driver_users.sql
 de2df31c76e61ab05dbd3f707355ddb4f291f5af1b1575f2d93c61facbfae5d5  V14__dedupe_constraints.sql
 b2e09ed7422aafa4ee4f41e2eb5daa2f3c5e3706dc937f0c7de2e4bf1e9a12cb  V15__make_driver_legacy_columns_nullable.sql
+fe427085aeba8618de188fabed2aea76140b4f64322e2975feb800d071e144b1  V16__dirty_db_hardening.sql
+d1c412e08ff9f9604a1b465ceda0b3758e6cc7be7865ff29fae4a6401c022ba5  V17__add_complaints_table.sql
 d26fe6360d61c54d96c49d385478910886b0b33223c72c509eceec25b44afd35  V1__init.sql
 91a59ab315e90a61b4dffbc54e4c49a14704e30511b1fed5390cd474fdb98aac  V2__add_order_statuses.sql
 7b51522901f90ff794567f44825b83cf0d715f85119593b0d7353fcf932908cb  V3__seed_data.sql
