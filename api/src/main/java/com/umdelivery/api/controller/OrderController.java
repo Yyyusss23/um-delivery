@@ -4,6 +4,7 @@ import com.umdelivery.api.entity.LocationEntity;
 import com.umdelivery.api.entity.OrderEntity;
 import com.umdelivery.api.repository.LocationRepository;
 import com.umdelivery.api.repository.OrderRepository;
+import com.umdelivery.api.service.IFareCalculator;
 import com.umdelivery.api.service.PersistenceService;
 import com.umdelivery.core.graph.PathResult;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,7 @@ public class OrderController {
     private final com.umdelivery.api.service.CurrentUserService currentUserService;
     private final com.umdelivery.api.service.OrderAssignmentService orderAssignmentService;
     private final AuthorizationService authorizationService;
+    private final IFareCalculator fareCalculator;
 
     public OrderController(OrderRepository orderRepository,
             LocationRepository locationRepository,
@@ -42,7 +44,8 @@ public class OrderController {
             org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate,
             com.umdelivery.api.service.CurrentUserService currentUserService,
             com.umdelivery.api.service.OrderAssignmentService orderAssignmentService,
-            AuthorizationService authorizationService) {
+                        AuthorizationService authorizationService,
+            IFareCalculator fareCalculator) {
         this.orderRepository = orderRepository;
         this.locationRepository = locationRepository;
         this.persistenceService = persistenceService;
@@ -51,6 +54,7 @@ public class OrderController {
         this.currentUserService = currentUserService;
         this.orderAssignmentService = orderAssignmentService;
         this.authorizationService = authorizationService;
+        this.fareCalculator = fareCalculator;
     }
 
     /**
@@ -237,7 +241,8 @@ public class OrderController {
             order.setStudentName((String) request.getOrDefault("studentName", "Unknown"));
             order.setOrderCode(UUID.randomUUID().toString().substring(0, 8).toUpperCase());
             order.setDescription((String) request.get("description"));
-            order.setPriority(1);
+            order.setPriority((Integer) request.getOrDefault("priority", 2));
+            order.setRequiresCare((Boolean) request.getOrDefault("requiresCare", false));
             order.setStatus("pending");
             order.setCreatedAt(OffsetDateTime.now());
 
@@ -251,6 +256,7 @@ public class OrderController {
 
             order.setPickupLocation(pickup);
             order.setDeliveryLocation(delivery);
+            order.setOfferPrice(fareCalculator.calculateFare(pickupCode, deliveryCode).doubleValue());
             currentUserService.getCurrentUser().ifPresent(order::setSender);
 
             orderRepository.save(order);
