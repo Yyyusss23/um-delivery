@@ -44,4 +44,12 @@ public interface RatingRepository extends JpaRepository<RatingEntity, UUID> {
     @Query("SELECT COUNT(r) FROM RatingEntity r " +
             "WHERE r.order.assignedDriver.id = :driverId AND r.raterType = 'sender'")
     Long countRatingsForDriver(@Param("driverId") UUID driverId);
+
+    /**
+     * Ratings that senders gave to drivers since a moment in time, with the order,
+     * driver and driver user already loaded (used by UC5.4 "Flag low-rated drivers").
+     */
+    @Query("SELECT r FROM RatingEntity r JOIN FETCH r.order o JOIN FETCH o.assignedDriver d JOIN FETCH d.user " +
+            "WHERE r.raterType = 'sender' AND r.createdAt >= :since")
+    List<RatingEntity> findSenderRatingsSince(@Param("since") java.time.LocalDateTime since);
 }
